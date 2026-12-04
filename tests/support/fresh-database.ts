@@ -15,11 +15,6 @@ async function withAdmin(
   }
 }
 
-/**
- * Creates an empty database on the shared Postgres container, drops it after
- * the current test file, and returns its connection URL. Call it at the top
- * level of a test file so the `afterAll` registers during collection.
- */
 export async function freshDatabase(): Promise<string> {
   const adminUrl = inject("postgresAdminUrl");
   const name = `test_${randomUUID().replaceAll("-", "")}`;
