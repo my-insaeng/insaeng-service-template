@@ -13,7 +13,9 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:diff": "tsx scripts/db-diff.ts",
+    "db:check": "tsx scripts/db-check.ts"
   },
   "prettier": "@insaeng/prettier-config",
   "devDependencies": {
