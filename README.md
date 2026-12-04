@@ -1,6 +1,6 @@
 # insaeng-service-template
 
-Template for insaeng TypeScript services. A new service starts with the shared configs, the layered layout in [ARCHITECTURE.md](ARCHITECTURE.md), and the rules in [CLAUDE.md](CLAUDE.md).
+Template for insaeng TypeScript services. A new service starts with the shared configs, the layered layout in the [insaeng service architecture](https://github.com/my-insaeng/insaeng-service-config/blob/main/ARCHITECTURE.md), and the rules in [CLAUDE.md](CLAUDE.md).
 
 ## Start a service
 
