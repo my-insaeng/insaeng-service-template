@@ -1,4 +1,4 @@
-import type { Note } from "./entity.js";
+import type { Note } from "./note-entity.js";
 
 export interface NotesRepo {
   insert(note: Note): Promise<void>;

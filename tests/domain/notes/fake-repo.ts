@@ -1,5 +1,5 @@
-import type { Note } from "../../../src/domain/notes/entity.js";
-import type { NotesRepo } from "../../../src/domain/notes/repo.js";
+import type { Note } from "../../../src/domain/notes/note-entity.js";
+import type { NotesRepo } from "../../../src/domain/notes/notes-repo.js";
 
 function newestFirst(a: Note, b: Note): number {
   const byTime = b.createdAt.getTime() - a.createdAt.getTime();

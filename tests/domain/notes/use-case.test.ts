@@ -4,33 +4,41 @@ import {
   Invalid,
   NotFound,
   TITLE_MAX_LENGTH,
-} from "../../../src/domain/notes/entity.js";
+} from "../../../src/domain/notes/note-entity.js";
 import {
-  createNotesUseCases,
-  type NotesUseCases,
-} from "../../../src/domain/notes/use-case.js";
+  createNote,
+  type CreateNoteDeps,
+  type CreateNoteInput,
+} from "../../../src/domain/notes/use-cases/create-note.js";
+import { getNote } from "../../../src/domain/notes/use-cases/get-note.js";
+import { listNotes } from "../../../src/domain/notes/use-cases/list-notes.js";
+import { removeNote } from "../../../src/domain/notes/use-cases/remove-note.js";
 import { FakeNotesRepo } from "./fake-repo.js";
 
 const start = new Date("2026-01-01T00:00:00.000Z");
 
 describe("notes use cases", () => {
   let repo: FakeNotesRepo;
-  let notes: NotesUseCases;
+  let deps: CreateNoteDeps;
+
+  function create(input: CreateNoteInput) {
+    return createNote(deps, input);
+  }
 
   beforeEach(() => {
     repo = new FakeNotesRepo();
     let tick = 0;
     let seq = 0;
-    notes = createNotesUseCases({
+    deps = {
       repo,
       clock: { now: () => new Date(start.getTime() + 1000 * tick++) },
       ids: { next: () => `note-${String(++seq)}` },
-    });
+    };
   });
 
-  describe("create", () => {
+  describe("createNote", () => {
     it("stores a note with the injected id and timestamp", async () => {
-      const note = await notes.create({
+      const note = await create({
         ownerId: "alice",
         title: "Groceries",
         body: "milk, eggs",
@@ -47,7 +55,7 @@ describe("notes use cases", () => {
     });
 
     it("trims the title", async () => {
-      const note = await notes.create({
+      const note = await create({
         ownerId: "alice",
         title: "  Groceries \n",
         body: "",
@@ -59,7 +67,7 @@ describe("notes use cases", () => {
     it("accepts a title of exactly the maximum length", async () => {
       const title = "a".repeat(TITLE_MAX_LENGTH);
 
-      const note = await notes.create({ ownerId: "alice", title, body: "" });
+      const note = await create({ ownerId: "alice", title, body: "" });
 
       expect(note.title).toBe(title);
     });
@@ -67,7 +75,7 @@ describe("notes use cases", () => {
     it("counts title length in code points, not UTF-16 units", async () => {
       const title = "😀".repeat(TITLE_MAX_LENGTH);
 
-      const note = await notes.create({ ownerId: "alice", title, body: "" });
+      const note = await create({ ownerId: "alice", title, body: "" });
 
       expect(note.title).toBe(title);
     });
@@ -78,79 +86,64 @@ describe("notes use cases", () => {
       ["a too-long", "a".repeat(TITLE_MAX_LENGTH + 1)],
     ])("rejects %s title with Invalid", async (_label, title) => {
       await expect(
-        notes.create({ ownerId: "alice", title, body: "" }),
+        create({ ownerId: "alice", title, body: "" }),
       ).rejects.toBeInstanceOf(Invalid);
       expect(repo.notes.size).toBe(0);
     });
   });
 
-  describe("list", () => {
+  describe("listNotes", () => {
     it("returns only the owner's notes, newest first", async () => {
-      const first = await notes.create({
-        ownerId: "alice",
-        title: "one",
-        body: "",
-      });
-      await notes.create({ ownerId: "bob", title: "theirs", body: "" });
-      const second = await notes.create({
-        ownerId: "alice",
-        title: "two",
-        body: "",
-      });
+      const first = await create({ ownerId: "alice", title: "one", body: "" });
+      await create({ ownerId: "bob", title: "theirs", body: "" });
+      const second = await create({ ownerId: "alice", title: "two", body: "" });
 
-      await expect(notes.list("alice")).resolves.toEqual([second, first]);
+      await expect(listNotes({ repo }, "alice")).resolves.toEqual([
+        second,
+        first,
+      ]);
     });
 
     it("returns an empty list for an owner with no notes", async () => {
-      await expect(notes.list("nobody")).resolves.toEqual([]);
+      await expect(listNotes({ repo }, "nobody")).resolves.toEqual([]);
     });
   });
 
-  describe("get", () => {
+  describe("getNote", () => {
     it("returns an existing note", async () => {
-      const note = await notes.create({
-        ownerId: "alice",
-        title: "one",
-        body: "",
-      });
+      const note = await create({ ownerId: "alice", title: "one", body: "" });
 
-      await expect(notes.get(note.id)).resolves.toEqual(note);
+      await expect(getNote({ repo }, note.id)).resolves.toEqual(note);
     });
 
     it("throws NotFound for a missing note", async () => {
-      await expect(notes.get("missing")).rejects.toBeInstanceOf(NotFound);
+      await expect(getNote({ repo }, "missing")).rejects.toBeInstanceOf(
+        NotFound,
+      );
     });
   });
 
-  describe("remove", () => {
+  describe("removeNote", () => {
     it("lets the owner delete their note", async () => {
-      const note = await notes.create({
-        ownerId: "alice",
-        title: "one",
-        body: "",
-      });
+      const note = await create({ ownerId: "alice", title: "one", body: "" });
 
-      await notes.remove({ id: note.id, actorId: "alice" });
+      await removeNote({ repo }, { id: note.id, actorId: "alice" });
 
       expect(repo.notes.has(note.id)).toBe(false);
     });
 
     it("throws Forbidden for anyone but the owner and keeps the note", async () => {
-      const note = await notes.create({
-        ownerId: "alice",
-        title: "one",
-        body: "",
-      });
+      const note = await create({ ownerId: "alice", title: "one", body: "" });
 
       await expect(
-        notes.remove({ id: note.id, actorId: "bob" }),
+        removeNote({ repo }, { id: note.id, actorId: "bob" }),
       ).rejects.toBeInstanceOf(Forbidden);
       expect(repo.notes.has(note.id)).toBe(true);
     });
 
     it("throws NotFound for a missing note", async () => {
       await expect(
-        notes.remove({ id: "missing", actorId: "alice" }),
+        removeNote({ repo }, { id: "missing", actorId: "alice" }),
       ).rejects.toBeInstanceOf(NotFound);
     });
   });
