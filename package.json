@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:diff": "tsx scripts/db-diff.ts",
-    "db:check": "tsx scripts/db-check.ts"
+    "db:check": "tsx scripts/db-check.ts",
+    "bootstrap": "tsx scripts/bootstrap.ts"
   },
   "prettier": "@insaeng/prettier-config",
   "devDependencies": {
