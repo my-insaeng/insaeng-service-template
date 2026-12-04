@@ -2,7 +2,6 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/my-insaeng/insaeng-service-template
-  # Defaults to the chart's appVersion.
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -11,11 +10,8 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
-# Name of an existing Secret whose keys become the container's environment.
-# Required: the chart fails to render without it.
 existingSecret: ""
 
-# Extra plain environment variables, as a list of EnvVar objects.
 env: []
 
 serviceAccount:
