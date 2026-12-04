@@ -39,13 +39,8 @@ export class Invalid extends Error {
   }
 }
 
-/**
- * Trims surrounding whitespace, then requires 1 to 200 characters. Length is
- * counted in Unicode code points, matching Postgres `char_length`.
- */
 export function normalizeTitle(title: string): string {
   const trimmed = title.trim();
-  // Code points, not graphemes, so the limit agrees with a database length check.
   const length = Array.from(trimmed).length;
   if (length < TITLE_MIN_LENGTH || length > TITLE_MAX_LENGTH) {
     throw new Invalid(
