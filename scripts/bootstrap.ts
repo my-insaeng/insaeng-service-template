@@ -1,5 +1,11 @@
 import { access, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import {
+  applyRepoSettings,
+  parseRuleset,
+  requireAdminRepo,
+  runGh,
+} from "./bootstrap-settings.js";
 import { repoRoot } from "./pgschema.js";
 
 const templateName = "insaeng-service-template";
@@ -32,7 +38,12 @@ const notesSchemaInclude = "\\i notes.sql";
 
 const notesMigrationSuffix = "_notes.sql";
 
-const bootstrapPaths = ["scripts/bootstrap.ts"] as const;
+const bootstrapPaths = [
+  "scripts/bootstrap.ts",
+  "scripts/bootstrap-settings.ts",
+] as const;
+
+const rulesetPath = ".github/rulesets/main.json";
 
 const readmeSectionsKept = new Set(["Scripts"]);
 
@@ -120,6 +131,22 @@ async function refuseIfBootstrapped(): Promise<void> {
   }
 }
 
+async function requireGitHubAdmin(): Promise<string> {
+  try {
+    return await requireAdminRepo(runGh);
+  } catch (error) {
+    console.error(
+      `${error instanceof Error ? error.message : String(error)} Nothing changed.`,
+    );
+    process.exit(1);
+  }
+}
+
+async function applyGitHubSettings(repo: string): Promise<string[]> {
+  const ruleset = parseRuleset(await readFile(fromRoot(rulesetPath), "utf8"));
+  return applyRepoSettings(runGh, repo, ruleset);
+}
+
 async function renamePackage(name: string): Promise<string> {
   await rewrite("package.json", (content) => {
     const packageJson = JSON.parse(content) as PackageJson;
@@ -205,11 +232,13 @@ async function removeBootstrap(): Promise<string[]> {
 
 const name = parseName(process.argv.slice(2));
 await refuseIfBootstrapped();
+const repo = await requireGitHubAdmin();
 
 const changes = [
   await renamePackage(name),
   await renameApiTitle(name),
   await rewriteReadme(name),
+  ...(await applyGitHubSettings(repo)),
   ...(await removeNotesPaths()),
   ...(await removeNotesMigrations()),
   await removeNotesSchemaInclude(),
