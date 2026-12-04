@@ -34,6 +34,6 @@ It turns the template into a named, empty service:
 - Names the package, the README and the OpenAPI title after the service.
 - Removes the example notes feature: its domain, data, routes, schema, migration, tests and wiring, along with the `x-user-id` caller placeholder.
 - Rewrites this README to describe the service, keeping [Scripts](#scripts).
-- Removes itself: the `bootstrap` script, `scripts/bootstrap.ts` and its test.
+- Removes itself: the `bootstrap` script and `scripts/bootstrap.ts`.
 
 It leaves `.git` alone and commits nothing. Review the changes with `git status`, then commit them. It refuses to run again once the notes feature is gone.

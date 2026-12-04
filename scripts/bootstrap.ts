@@ -32,10 +32,7 @@ const notesSchemaInclude = "\\i notes.sql";
 
 const notesMigrationSuffix = "_notes.sql";
 
-const bootstrapPaths = [
-  "scripts/bootstrap.ts",
-  "tests/scripts/bootstrap.test.ts",
-] as const;
+const bootstrapPaths = ["scripts/bootstrap.ts"] as const;
 
 const readmeSectionsKept = new Set(["Scripts"]);
 

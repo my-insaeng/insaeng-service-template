@@ -1,24 +1,8 @@
-import { configDefaults, defineConfig } from "vitest/config";
-
-const scriptTests = "tests/scripts/**/*.test.ts";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    projects: [
-      {
-        test: {
-          name: "scripts",
-          include: [scriptTests],
-        },
-      },
-      {
-        test: {
-          name: "service",
-          include: ["tests/**/*.test.ts"],
-          exclude: [...configDefaults.exclude, scriptTests],
-          globalSetup: ["tests/support/postgres.ts"],
-        },
-      },
-    ],
+    include: ["tests/**/*.test.ts"],
+    globalSetup: ["tests/support/postgres.ts"],
   },
 });
