@@ -208,8 +208,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@insaeng/eslint-config':
-        specifier: 0.2.0
-        version: 0.2.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+        specifier: 0.3.0
+        version: 0.3.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       '@insaeng/prettier-config':
         specifier: 0.1.0
         version: 0.1.0(prettier@3.10.1)
@@ -520,8 +520,8 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
-  '@insaeng/eslint-config@0.2.0':
-    resolution: {integrity: sha512-W45LLdE2ZQ+lPZWbcNdQDyfJihUTk1TbLfu1rFPhhbJ1JbIckpT5FBn2BkGdo2r6C9wuVBLfGooV6vvAgp5EmQ==}
+  '@insaeng/eslint-config@0.3.0':
+    resolution: {integrity: sha512-T4EgS2XpmxsY1OqUJ2/OsQQjAlnwwIGkthfPNP2KgJHZDU1C3GTFS3o1Sb9NvSM26kPV+XUio2TCuTdk+h215w==}
     peerDependencies:
       eslint: ^9.22.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
@@ -2430,7 +2430,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@insaeng/eslint-config@0.2.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
+  '@insaeng/eslint-config@0.3.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
       '@boundaries/eslint-plugin': 7.4.5(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-import-resolver-typescript@4.4.5(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
       eslint: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
