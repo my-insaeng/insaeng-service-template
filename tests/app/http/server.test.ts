@@ -138,6 +138,16 @@ describe("createApp", () => {
     expect(body.errors.map((error) => error.path)).toEqual(["count"]);
   });
 
+  it("answers a failing readiness check with a 500 problem", async () => {
+    const { app } = buildApp(() => {
+      throw new Error("pool exploded");
+    });
+    const response = await app.request("/readyz");
+    expect(response.status).toBe(500);
+    expect(response.headers.get("content-type")).toBe(problemContentType);
+    expect(await response.text()).not.toContain("pool exploded");
+  });
+
   it("logs method, path, status and duration for each request", async () => {
     const { app, lines } = buildApp(() => false);
     await app.request("/readyz");

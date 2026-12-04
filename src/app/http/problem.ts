@@ -21,6 +21,13 @@ export const ProblemSchema = z
 
 export type Problem = z.infer<typeof ProblemSchema>;
 
+export function problemResponse(description: string) {
+  return {
+    description,
+    content: { [problemContentType]: { schema: ProblemSchema } },
+  };
+}
+
 export interface ProblemInput {
   status: ContentfulStatusCode;
   detail: string;

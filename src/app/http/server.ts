@@ -1,12 +1,10 @@
-import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { OpenAPIHono } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
 import type { Logger } from "pino";
-import {
-  problem,
-  problemContentType,
-  ProblemSchema,
-  validationProblemHook,
-} from "./problem.js";
+import { problem, validationProblemHook } from "./problem.js";
+import { healthzRoutes } from "./routes/healthz.js";
+import { readyzRoutes } from "./routes/readyz.js";
+import type { ReadinessCheck } from "./routes/readyz.js";
 
 export const apiInfo = {
   title: "insaeng-service-template",
@@ -15,49 +13,8 @@ export const apiInfo = {
 
 export interface AppDeps {
   logger: Logger;
-  ready: () => boolean | Promise<boolean>;
+  ready: ReadinessCheck;
 }
-
-const StatusSchema = z
-  .object({ status: z.enum(["ok", "ready", "not_ready"]) })
-  .openapi("Status");
-
-const problemResponse = (description: string) => ({
-  description,
-  content: { [problemContentType]: { schema: ProblemSchema } },
-});
-
-const healthzRoute = createRoute({
-  method: "get",
-  path: "/healthz",
-  tags: ["health"],
-  summary: "Liveness probe",
-  responses: {
-    200: {
-      description: "The process is up",
-      content: { "application/json": { schema: StatusSchema } },
-    },
-    500: problemResponse("Unexpected error"),
-  },
-});
-
-const readyzRoute = createRoute({
-  method: "get",
-  path: "/readyz",
-  tags: ["health"],
-  summary: "Readiness probe",
-  responses: {
-    200: {
-      description: "Dependencies are ready",
-      content: { "application/json": { schema: StatusSchema } },
-    },
-    503: {
-      description: "Dependencies are not ready",
-      content: { "application/json": { schema: StatusSchema } },
-    },
-    500: problemResponse("Unexpected error"),
-  },
-});
 
 export function createApp({ logger, ready }: AppDeps): OpenAPIHono {
   const app = new OpenAPIHono({ defaultHook: validationProblemHook });
@@ -76,13 +33,8 @@ export function createApp({ logger, ready }: AppDeps): OpenAPIHono {
     );
   });
 
-  app.openapi(healthzRoute, (c) => c.json({ status: "ok" as const }, 200));
-
-  app.openapi(readyzRoute, async (c) =>
-    (await ready())
-      ? c.json({ status: "ready" as const }, 200)
-      : c.json({ status: "not_ready" as const }, 503),
-  );
+  app.route("/", healthzRoutes());
+  app.route("/", readyzRoutes(ready));
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
