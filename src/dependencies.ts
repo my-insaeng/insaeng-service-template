@@ -33,13 +33,17 @@ function createDatabasePool(databaseUrl: string, logger: Logger): pg.Pool {
 }
 
 export function createDependencies(config: Config): Dependencies {
-  const logger = pino({ level: config.logLevel });
-
-  const pool = createDatabasePool(config.databaseUrl, logger);
-
+  // External
   const clock = { now: () => new Date() };
   const ids = { next: () => randomUUID() };
+  const logger = pino({ level: config.logLevel });
 
+  // Data
+  const pool = createDatabasePool(config.databaseUrl, logger);
+
+  // Domain
+
+  // App
   const app = createApp({
     logger,
     ready: () => isDatabaseReachable(pool),
