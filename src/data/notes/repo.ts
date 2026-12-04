@@ -1,0 +1,70 @@
+import type pg from "pg";
+import { z } from "zod";
+import type { Note } from "../../domain/notes/note-entity.js";
+import type { NotesRepo } from "../../domain/notes/notes-repo.js";
+import { query } from "../sources/db/client.js";
+
+const noteRow = z.object({
+  id: z.string(),
+  owner_id: z.string(),
+  title: z.string(),
+  body: z.string(),
+  created_at: z.date(),
+});
+
+type NoteRow = z.infer<typeof noteRow>;
+
+const noRows = z.never();
+
+function toNote(row: NoteRow): Note {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    title: row.title,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+export function createPostgresNotesRepo(pool: pg.Pool): NotesRepo {
+  return {
+    async insert(note) {
+      await query(
+        pool,
+        `INSERT INTO notes (id, owner_id, title, body, created_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [note.id, note.ownerId, note.title, note.body, note.createdAt],
+        noRows,
+      );
+    },
+
+    async listByOwner(ownerId) {
+      const rows = await query(
+        pool,
+        `SELECT id, owner_id, title, body, created_at
+         FROM notes
+         WHERE owner_id = $1
+         ORDER BY created_at DESC, id DESC`,
+        [ownerId],
+        noteRow,
+      );
+      return rows.map(toNote);
+    },
+
+    async getById(id) {
+      const [row] = await query(
+        pool,
+        `SELECT id, owner_id, title, body, created_at
+         FROM notes
+         WHERE id = $1`,
+        [id],
+        noteRow,
+      );
+      return row === undefined ? undefined : toNote(row);
+    },
+
+    async delete(id) {
+      await query(pool, "DELETE FROM notes WHERE id = $1", [id], noRows);
+    },
+  };
+}
