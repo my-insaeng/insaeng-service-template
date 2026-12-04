@@ -13,6 +13,11 @@ updates:
       npm:
         patterns: ["*"]
         exclude-patterns: ["@insaeng/*"]
+    ignore:
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
