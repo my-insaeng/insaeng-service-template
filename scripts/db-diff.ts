@@ -13,7 +13,7 @@ function parseName(): string {
   const { name } = values;
   if (name === undefined || !migrationName.test(name)) {
     console.error(
-      "Usage: pnpm db:diff --name <change>, where <change> is snake_case, like add_notes",
+      "Usage: pnpm db:diff --name <change>, where <change> is snake_case, like add_widgets",
     );
     process.exit(2);
   }
