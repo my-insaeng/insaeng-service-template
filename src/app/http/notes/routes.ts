@@ -1,11 +1,9 @@
-import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { createMiddleware } from "hono/factory";
 import {
   Forbidden,
   Invalid,
   NotFound,
-  type Note,
 } from "../../../domain/notes/note-entity.js";
 import type { NotesRepo } from "../../../domain/notes/notes-repo.js";
 import {
@@ -16,7 +14,20 @@ import {
 import { getNote } from "../../../domain/notes/use-cases/get-note.js";
 import { listNotes } from "../../../domain/notes/use-cases/list-notes.js";
 import { removeNote } from "../../../domain/notes/use-cases/remove-note.js";
+import {
+  CallerHeadersSchema,
+  callerHeader,
+  requireCaller,
+  unauthorizedResponse,
+} from "../caller.js";
 import { problem, problemResponse, validationProblemHook } from "../problem.js";
+import {
+  CreateNoteBodySchema,
+  NoteIdParamsSchema,
+  NoteListSchema,
+  NoteSchema,
+  toNoteResponse,
+} from "./schemas.js";
 
 export interface NotesRoutesDeps {
   repo: NotesRepo;
@@ -24,59 +35,6 @@ export interface NotesRoutesDeps {
   ids: IdGenerator;
 }
 
-const callerHeader = "x-user-id";
-
-const CallerHeadersSchema = z.object({
-  [callerHeader]: z
-    .string()
-    .min(1)
-    .openapi({
-      param: { name: callerHeader, in: "header" },
-      description: "Placeholder caller identity until authentication exists",
-      example: "alice",
-    }),
-});
-
-const NoteIdParamsSchema = z.object({
-  id: z.string().openapi({
-    param: { name: "id", in: "path" },
-    example: "0b9e6f2c-5d1a-4f5e-9a51-3c7f2a8d4e10",
-  }),
-});
-
-const NoteSchema = z
-  .object({
-    id: z.string(),
-    ownerId: z.string(),
-    title: z.string(),
-    body: z.string(),
-    createdAt: z.iso.datetime(),
-  })
-  .openapi("Note");
-
-const NoteListSchema = z
-  .object({ notes: z.array(NoteSchema) })
-  .openapi("NoteList");
-
-const CreateNoteBodySchema = z
-  .object({
-    title: z.string().openapi({ example: "Groceries" }),
-    body: z.string().openapi({ example: "milk, eggs" }),
-  })
-  .openapi("CreateNote");
-
-const requireCaller = createMiddleware(async (c, next) => {
-  if ((c.req.header(callerHeader) ?? "").trim() === "") {
-    return problem(c, {
-      status: 401,
-      detail: `The ${callerHeader} header is required`,
-    });
-  }
-  await next();
-  return undefined;
-});
-
-const unauthorized = problemResponse(`Missing ${callerHeader} header`);
 const unexpected = problemResponse("Unexpected error");
 
 const createNoteRoute = createRoute({
@@ -98,7 +56,7 @@ const createNoteRoute = createRoute({
       content: { "application/json": { schema: NoteSchema } },
     },
     400: problemResponse("Invalid note"),
-    401: unauthorized,
+    401: unauthorizedResponse,
     500: unexpected,
   },
 });
@@ -115,7 +73,7 @@ const listNotesRoute = createRoute({
       description: "The caller's notes",
       content: { "application/json": { schema: NoteListSchema } },
     },
-    401: unauthorized,
+    401: unauthorizedResponse,
     500: unexpected,
   },
 });
@@ -132,7 +90,7 @@ const getNoteRoute = createRoute({
       description: "The note",
       content: { "application/json": { schema: NoteSchema } },
     },
-    401: unauthorized,
+    401: unauthorizedResponse,
     404: problemResponse("Note not found"),
     500: unexpected,
   },
@@ -147,22 +105,12 @@ const removeNoteRoute = createRoute({
   request: { headers: CallerHeadersSchema, params: NoteIdParamsSchema },
   responses: {
     204: { description: "The note was deleted" },
-    401: unauthorized,
+    401: unauthorizedResponse,
     403: problemResponse("The caller does not own the note"),
     404: problemResponse("Note not found"),
     500: unexpected,
   },
 });
-
-function toNoteResponse(note: Note): z.infer<typeof NoteSchema> {
-  return {
-    id: note.id,
-    ownerId: note.ownerId,
-    title: note.title,
-    body: note.body,
-    createdAt: note.createdAt.toISOString(),
-  };
-}
 
 function domainProblem(error: Error, c: Context): Response {
   if (error instanceof Invalid) {
