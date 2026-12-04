@@ -19,7 +19,7 @@
   },
   "prettier": "@insaeng/prettier-config",
   "devDependencies": {
-    "@insaeng/eslint-config": "0.2.0",
+    "@insaeng/eslint-config": "0.3.0",
     "@insaeng/prettier-config": "0.1.0",
     "@insaeng/tsconfig": "0.1.0",
     "@testcontainers/postgresql": "12.2.2",

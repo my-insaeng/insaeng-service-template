@@ -14,9 +14,14 @@ export const apiInfo = {
 export interface AppDeps {
   logger: Logger;
   ready: ReadinessCheck;
+  routes?: readonly OpenAPIHono[];
 }
 
-export function createApp({ logger, ready }: AppDeps): OpenAPIHono {
+export function createApp({
+  logger,
+  ready,
+  routes = [],
+}: AppDeps): OpenAPIHono {
   const app = new OpenAPIHono({ defaultHook: validationProblemHook });
 
   app.use(async (c, next) => {
@@ -35,6 +40,9 @@ export function createApp({ logger, ready }: AppDeps): OpenAPIHono {
 
   app.route("/", healthzRoutes());
   app.route("/", readyzRoutes(ready));
+  for (const featureRoutes of routes) {
+    app.route("/", featureRoutes);
+  }
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
