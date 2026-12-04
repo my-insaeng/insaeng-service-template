@@ -12,8 +12,25 @@ function newestFirst(a: Note, b: Note): number {
   return a.id < b.id ? 1 : -1;
 }
 
+export function aNote(overrides: Partial<Note> = {}): Note {
+  return {
+    id: "note-1",
+    ownerId: "alice",
+    title: "Groceries",
+    body: "milk, eggs",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    ...overrides,
+  };
+}
+
 export class FakeNotesRepo implements NotesRepo {
   readonly notes = new Map<string, Note>();
+
+  constructor(...seed: Note[]) {
+    for (const note of seed) {
+      this.notes.set(note.id, note);
+    }
+  }
 
   insert(note: Note): Promise<void> {
     if (this.notes.has(note.id)) {
