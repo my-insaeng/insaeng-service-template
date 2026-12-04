@@ -29,9 +29,18 @@ const notesWiringLines = [
   'import { randomUUID } from "node:crypto";',
   'import { notesRoutes } from "./app/http/notes/routes.js";',
   'import { createPostgresNotesRepo } from "./data/notes/repo.js";',
+  'import { createNote } from "./domain/notes/use-cases/create-note.js";',
+  'import { getNote } from "./domain/notes/use-cases/get-note.js";',
+  'import { listNotes } from "./domain/notes/use-cases/list-notes.js";',
+  'import { removeNote } from "./domain/notes/use-cases/remove-note.js";',
   "const clock = { now: () => new Date() };",
   "const ids = { next: () => randomUUID() };",
-  "routes: [notesRoutes({ repo: createPostgresNotesRepo(pool), clock, ids })],",
+  "const notesRepo = createPostgresNotesRepo(pool);",
+  "const create = createNote.bind(null, { repo: notesRepo, clock, ids });",
+  "const list = listNotes.bind(null, { repo: notesRepo });",
+  "const get = getNote.bind(null, { repo: notesRepo });",
+  "const remove = removeNote.bind(null, { repo: notesRepo });",
+  "routes: [notesRoutes({ notes: { create, list, get, remove } })],",
 ] as const;
 
 const notesSchemaInclude = "\\i notes.sql";

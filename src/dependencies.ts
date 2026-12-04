@@ -8,6 +8,10 @@ import { notesRoutes } from "./app/http/notes/routes.js";
 import { createApp } from "./app/http/server.js";
 import { createPostgresNotesRepo } from "./data/notes/repo.js";
 import { createPool } from "./data/sources/db/client.js";
+import { createNote } from "./domain/notes/use-cases/create-note.js";
+import { getNote } from "./domain/notes/use-cases/get-note.js";
+import { listNotes } from "./domain/notes/use-cases/list-notes.js";
+import { removeNote } from "./domain/notes/use-cases/remove-note.js";
 
 export interface Dependencies {
   logger: Logger;
@@ -40,14 +44,19 @@ export function createDependencies(config: Config): Dependencies {
 
   // Data
   const pool = createDatabasePool(config.databaseUrl, logger);
+  const notesRepo = createPostgresNotesRepo(pool);
 
   // Domain
+  const create = createNote.bind(null, { repo: notesRepo, clock, ids });
+  const list = listNotes.bind(null, { repo: notesRepo });
+  const get = getNote.bind(null, { repo: notesRepo });
+  const remove = removeNote.bind(null, { repo: notesRepo });
 
   // App
   const app = createApp({
     logger,
     ready: () => isDatabaseReachable(pool),
-    routes: [notesRoutes({ repo: createPostgresNotesRepo(pool), clock, ids })],
+    routes: [notesRoutes({ notes: { create, list, get, remove } })],
   });
 
   return { logger, app, close: () => pool.end() };

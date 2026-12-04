@@ -4,16 +4,10 @@ import {
   Forbidden,
   Invalid,
   NotFound,
+  type Note,
 } from "../../../domain/notes/note-entity.js";
-import type { NotesRepo } from "../../../domain/notes/notes-repo.js";
-import {
-  createNote,
-  type Clock,
-  type IdGenerator,
-} from "../../../domain/notes/use-cases/create-note.js";
-import { getNote } from "../../../domain/notes/use-cases/get-note.js";
-import { listNotes } from "../../../domain/notes/use-cases/list-notes.js";
-import { removeNote } from "../../../domain/notes/use-cases/remove-note.js";
+import type { CreateNoteInput } from "../../../domain/notes/use-cases/create-note.js";
+import type { RemoveNoteInput } from "../../../domain/notes/use-cases/remove-note.js";
 import {
   CallerHeadersSchema,
   callerHeader,
@@ -29,10 +23,15 @@ import {
   toNoteResponse,
 } from "./schemas.js";
 
+export interface NotesUseCases {
+  create(input: CreateNoteInput): Promise<Note>;
+  list(ownerId: string): Promise<Note[]>;
+  get(id: string): Promise<Note>;
+  remove(input: RemoveNoteInput): Promise<void>;
+}
+
 export interface NotesRoutesDeps {
-  repo: NotesRepo;
-  clock: Clock;
-  ids: IdGenerator;
+  notes: NotesUseCases;
 }
 
 const unexpected = problemResponse("Unexpected error");
@@ -129,44 +128,34 @@ function domainProblem(error: Error, c: Context): Response {
   throw error;
 }
 
-export function notesRoutes({
-  repo,
-  clock,
-  ids,
-}: NotesRoutesDeps): OpenAPIHono {
+export function notesRoutes({ notes }: NotesRoutesDeps): OpenAPIHono {
   const routes = new OpenAPIHono({ defaultHook: validationProblemHook });
 
   routes.onError(domainProblem);
 
   routes.openapi(createNoteRoute, async (c) => {
-    const note = await createNote(
-      { repo, clock, ids },
-      { ownerId: c.req.valid("header")[callerHeader], ...c.req.valid("json") },
-    );
+    const note = await notes.create({
+      ownerId: c.req.valid("header")[callerHeader],
+      ...c.req.valid("json"),
+    });
     return c.json(toNoteResponse(note), 201);
   });
 
   routes.openapi(listNotesRoute, async (c) => {
-    const notes = await listNotes(
-      { repo },
-      c.req.valid("header")[callerHeader],
-    );
-    return c.json({ notes: notes.map(toNoteResponse) }, 200);
+    const owned = await notes.list(c.req.valid("header")[callerHeader]);
+    return c.json({ notes: owned.map(toNoteResponse) }, 200);
   });
 
   routes.openapi(getNoteRoute, async (c) => {
-    const note = await getNote({ repo }, c.req.valid("param").id);
+    const note = await notes.get(c.req.valid("param").id);
     return c.json(toNoteResponse(note), 200);
   });
 
   routes.openapi(removeNoteRoute, async (c) => {
-    await removeNote(
-      { repo },
-      {
-        id: c.req.valid("param").id,
-        actorId: c.req.valid("header")[callerHeader],
-      },
-    );
+    await notes.remove({
+      id: c.req.valid("param").id,
+      actorId: c.req.valid("header")[callerHeader],
+    });
     return c.body(null, 204);
   });
 

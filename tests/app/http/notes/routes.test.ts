@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { notesRoutes } from "../../../../src/app/http/notes/routes.js";
 import { createApp } from "../../../../src/app/http/server.js";
 import type { Note } from "../../../../src/domain/notes/note-entity.js";
+import { createNote } from "../../../../src/domain/notes/use-cases/create-note.js";
+import { getNote } from "../../../../src/domain/notes/use-cases/get-note.js";
+import { listNotes } from "../../../../src/domain/notes/use-cases/list-notes.js";
+import { removeNote } from "../../../../src/domain/notes/use-cases/remove-note.js";
 import { FakeNotesRepo, aNote } from "../../../domain/notes/fake-repo.js";
 
 const problemContentType = "application/problem+json";
@@ -11,21 +15,23 @@ const fixedNow = new Date("2026-06-01T12:00:00.000Z");
 function buildApp(...seed: Note[]) {
   const repo = new FakeNotesRepo(...seed);
   let counter = 0;
+  const clock = { now: () => fixedNow };
+  const ids = {
+    next: () => {
+      counter += 1;
+      return `generated-${String(counter)}`;
+    },
+  };
+  const notes = {
+    create: createNote.bind(null, { repo, clock, ids }),
+    list: listNotes.bind(null, { repo }),
+    get: getNote.bind(null, { repo }),
+    remove: removeNote.bind(null, { repo }),
+  };
   const app = createApp({
     logger: pino({ level: "silent" }),
     ready: () => true,
-    routes: [
-      notesRoutes({
-        repo,
-        clock: { now: () => fixedNow },
-        ids: {
-          next: () => {
-            counter += 1;
-            return `generated-${String(counter)}`;
-          },
-        },
-      }),
-    ],
+    routes: [notesRoutes({ notes })],
   });
   return { app, repo };
 }
