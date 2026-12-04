@@ -25,7 +25,6 @@
     "@types/pg": "8.23.1",
     "eslint": "10.16.0",
     "jiti": "2.7.0",
-    "pg": "8.23.1",
     "prettier": "3.10.1",
     "testcontainers": "12.2.2",
     "tsx": "4.23.15",
@@ -36,6 +35,8 @@
     "@hono/node-server": "2.1.11",
     "@hono/zod-openapi": "1.6.3",
     "hono": "4.13.23",
+    "node-pg-migrate": "9.0.1",
+    "pg": "8.23.1",
     "pino": "10.4.0",
     "zod": "4.6.7"
   }
