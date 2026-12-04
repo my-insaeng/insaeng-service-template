@@ -1,15 +1,21 @@
+import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pino from "pino";
 import type { Logger } from "pino";
 import type pg from "pg";
 import { loadConfig } from "./app/config.js";
+import { notesRoutes } from "./app/http/notes/routes.js";
 import { serve } from "./app/http/serve.js";
 import { createApp } from "./app/http/server.js";
+import { createPostgresNotesRepo } from "./data/notes/repo.js";
 import { createPool } from "./data/sources/db/client.js";
 import { migrate } from "./data/sources/db/migrate.js";
 
 const migrationsDir = fileURLToPath(new URL("../migrations", import.meta.url));
+
+const systemClock = { now: () => new Date() };
+const randomIds = { next: () => randomUUID() };
 
 export interface Service {
   port: number;
@@ -49,6 +55,13 @@ export async function main(
     const app = createApp({
       logger,
       ready: () => isDatabaseReachable(pool),
+      routes: [
+        notesRoutes({
+          repo: createPostgresNotesRepo(pool),
+          clock: systemClock,
+          ids: randomIds,
+        }),
+      ],
     });
     const server = await serve(app, config.port);
     logger.info({ port: server.port }, "listening");
