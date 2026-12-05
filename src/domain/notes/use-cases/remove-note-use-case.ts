@@ -1,6 +1,6 @@
 import { Forbidden } from "../note-entity.js";
 import type { NotesRepo } from "../notes-repo.js";
-import { getNote } from "./get-note.js";
+import { getNoteUseCase } from "./get-note-use-case.js";
 
 export interface RemoveNoteDeps {
   repo: NotesRepo;
@@ -11,11 +11,11 @@ export interface RemoveNoteInput {
   actorId: string;
 }
 
-export async function removeNote(
+export async function removeNoteUseCase(
   { repo }: RemoveNoteDeps,
   { id, actorId }: RemoveNoteInput,
 ): Promise<void> {
-  const note = await getNote({ repo }, id);
+  const note = await getNoteUseCase({ repo }, id);
   if (note.ownerId !== actorId) {
     throw new Forbidden(id, actorId);
   }

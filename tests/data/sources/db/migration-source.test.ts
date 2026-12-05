@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { describe, expect, it, vi } from "vitest";
-import { migrate } from "../../../../src/data/sources/db/migrate.js";
+import { runMigrationSource } from "../../../../src/data/sources/db/migration-source.js";
 import { freshDatabase } from "../../../support/fresh-database.js";
 
 const fixtures = (name: string) =>
@@ -31,7 +31,7 @@ const concurrentDatabase = await freshDatabase();
 const outOfOrderDatabase = await freshDatabase();
 const rerunDatabase = await freshDatabase();
 
-describe("migrate", () => {
+describe("runMigrationSource", () => {
   it("applies each migration exactly once across concurrent calls", async () => {
     const options = {
       databaseUrl: concurrentDatabase,
@@ -39,7 +39,10 @@ describe("migrate", () => {
       logger: silentLogger(),
     };
 
-    const results = await Promise.all([migrate(options), migrate(options)]);
+    const results = await Promise.all([
+      runMigrationSource(options),
+      runMigrationSource(options),
+    ]);
 
     expect(results.flat().toSorted()).toEqual([
       "1_create_widgets",
@@ -53,10 +56,18 @@ describe("migrate", () => {
 
   it("rejects an older migration added after a newer one was applied", async () => {
     const logger = silentLogger();
-    await migrate({ databaseUrl: outOfOrderDatabase, dir: newerOnly, logger });
+    await runMigrationSource({
+      databaseUrl: outOfOrderDatabase,
+      dir: newerOnly,
+      logger,
+    });
 
     await expect(
-      migrate({ databaseUrl: outOfOrderDatabase, dir: ordered, logger }),
+      runMigrationSource({
+        databaseUrl: outOfOrderDatabase,
+        dir: ordered,
+        logger,
+      }),
     ).rejects.toThrow(
       "Not run migration 1_create_widgets is preceding already run migration 2_create_gadgets",
     );
@@ -71,9 +82,9 @@ describe("migrate", () => {
       dir: ordered,
       logger: silentLogger(),
     };
-    await migrate(options);
+    await runMigrationSource(options);
 
-    expect(await migrate(options)).toEqual([]);
+    expect(await runMigrationSource(options)).toEqual([]);
     expect(await appliedNames(rerunDatabase)).toEqual([
       "1_create_widgets",
       "2_create_gadgets",

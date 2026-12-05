@@ -5,7 +5,7 @@ export interface GetNoteDeps {
   repo: NotesRepo;
 }
 
-export async function getNote(
+export async function getNoteUseCase(
   { repo }: GetNoteDeps,
   id: string,
 ): Promise<Note> {

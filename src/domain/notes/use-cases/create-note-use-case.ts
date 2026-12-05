@@ -21,7 +21,7 @@ export interface CreateNoteInput {
   body: string;
 }
 
-export async function createNote(
+export async function createNoteUseCase(
   { repo, clock, ids }: CreateNoteDeps,
   { ownerId, title, body }: CreateNoteInput,
 ): Promise<Note> {

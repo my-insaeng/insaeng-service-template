@@ -11,17 +11,17 @@ export interface MigrationLogger {
   error: LogMethod;
 }
 
-export interface MigrateOptions {
+export interface MigrationSourceOptions {
   databaseUrl: string;
   dir: string;
   logger: MigrationLogger;
 }
 
-export async function migrate({
+export async function runMigrationSource({
   databaseUrl,
   dir,
   logger,
-}: MigrateOptions): Promise<string[]> {
+}: MigrationSourceOptions): Promise<string[]> {
   const applied = await runner({
     databaseUrl,
     dir,

@@ -5,7 +5,7 @@ const HealthStatusSchema = z
   .object({ status: z.literal("ok") })
   .openapi("HealthStatus");
 
-const healthzRoute = createRoute({
+const healthzOperation = createRoute({
   method: "get",
   path: "/healthz",
   tags: ["health"],
@@ -19,8 +19,10 @@ const healthzRoute = createRoute({
   },
 });
 
-export function healthzRoutes(): OpenAPIHono {
+export function healthzRoute(): OpenAPIHono {
   const routes = new OpenAPIHono({ defaultHook: validationProblemHook });
-  routes.openapi(healthzRoute, (c) => c.json({ status: "ok" as const }, 200));
+  routes.openapi(healthzOperation, (c) =>
+    c.json({ status: "ok" as const }, 200),
+  );
   return routes;
 }

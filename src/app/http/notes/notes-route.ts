@@ -6,8 +6,8 @@ import {
   NotFound,
   type Note,
 } from "../../../domain/notes/note-entity.js";
-import type { CreateNoteInput } from "../../../domain/notes/use-cases/create-note.js";
-import type { RemoveNoteInput } from "../../../domain/notes/use-cases/remove-note.js";
+import type { CreateNoteInput } from "../../../domain/notes/use-cases/create-note-use-case.js";
+import type { RemoveNoteInput } from "../../../domain/notes/use-cases/remove-note-use-case.js";
 import {
   CallerHeadersSchema,
   callerHeader,
@@ -21,7 +21,7 @@ import {
   NoteListSchema,
   NoteSchema,
   toNoteResponse,
-} from "./schemas.js";
+} from "./notes-schemas.js";
 
 export interface NotesUseCases {
   create(input: CreateNoteInput): Promise<Note>;
@@ -30,7 +30,7 @@ export interface NotesUseCases {
   remove(input: RemoveNoteInput): Promise<void>;
 }
 
-export interface NotesRoutesDeps {
+export interface NotesRouteDeps {
   notes: NotesUseCases;
 }
 
@@ -128,7 +128,7 @@ function domainProblem(error: Error, c: Context): Response {
   throw error;
 }
 
-export function notesRoutes({ notes }: NotesRoutesDeps): OpenAPIHono {
+export function notesRoute({ notes }: NotesRouteDeps): OpenAPIHono {
   const routes = new OpenAPIHono({ defaultHook: validationProblemHook });
 
   routes.onError(domainProblem);

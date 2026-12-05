@@ -2,7 +2,7 @@ import type pg from "pg";
 import { z } from "zod";
 import type { Note } from "../../domain/notes/note-entity.js";
 import type { NotesRepo } from "../../domain/notes/notes-repo.js";
-import { query } from "../sources/db/client.js";
+import { queryDbSource } from "../sources/db/db-source.js";
 
 const noteRow = z.object({
   id: z.string(),
@@ -26,10 +26,10 @@ function toNote(row: NoteRow): Note {
   };
 }
 
-export function createPostgresNotesRepo(pool: pg.Pool): NotesRepo {
+export function createNotesRepo(pool: pg.Pool): NotesRepo {
   return {
     async insert(note) {
-      await query(
+      await queryDbSource(
         pool,
         `INSERT INTO notes (id, owner_id, title, body, created_at)
          VALUES ($1, $2, $3, $4, $5)`,
@@ -39,7 +39,7 @@ export function createPostgresNotesRepo(pool: pg.Pool): NotesRepo {
     },
 
     async listByOwner(ownerId) {
-      const rows = await query(
+      const rows = await queryDbSource(
         pool,
         `SELECT id, owner_id, title, body, created_at
          FROM notes
@@ -52,7 +52,7 @@ export function createPostgresNotesRepo(pool: pg.Pool): NotesRepo {
     },
 
     async getById(id) {
-      const [row] = await query(
+      const [row] = await queryDbSource(
         pool,
         `SELECT id, owner_id, title, body, created_at
          FROM notes
@@ -64,7 +64,12 @@ export function createPostgresNotesRepo(pool: pg.Pool): NotesRepo {
     },
 
     async delete(id) {
-      await query(pool, "DELETE FROM notes WHERE id = $1", [id], noRows);
+      await queryDbSource(
+        pool,
+        "DELETE FROM notes WHERE id = $1",
+        [id],
+        noRows,
+      );
     },
   };
 }

@@ -2,9 +2,9 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
 import type { Logger } from "pino";
 import { problem, validationProblemHook } from "./problem.js";
-import { healthzRoutes } from "./routes/healthz.js";
-import { readyzRoutes } from "./routes/readyz.js";
-import type { ReadinessCheck } from "./routes/readyz.js";
+import { healthzRoute } from "./routes/healthz-route.js";
+import { readyzRoute } from "./routes/readyz-route.js";
+import type { ReadinessCheck } from "./routes/readyz-route.js";
 
 export const apiInfo = {
   title: "insaeng-service-template",
@@ -38,8 +38,8 @@ export function createApp({
     );
   });
 
-  app.route("/", healthzRoutes());
-  app.route("/", readyzRoutes(ready));
+  app.route("/", healthzRoute());
+  app.route("/", readyzRoute(ready));
   for (const featureRoutes of routes) {
     app.route("/", featureRoutes);
   }

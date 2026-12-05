@@ -4,7 +4,7 @@ import pino from "pino";
 import type { Logger } from "pino";
 import { loadConfig } from "./app/config.js";
 import { serve } from "./app/http/serve.js";
-import { migrate } from "./data/sources/db/migrate.js";
+import { runMigrationSource } from "./data/sources/db/migration-source.js";
 import { createDependencies } from "./dependencies.js";
 
 const migrationsDir = fileURLToPath(new URL("../migrations", import.meta.url));
@@ -21,7 +21,7 @@ export async function main(
   const { logger, app, close } = createDependencies(config);
 
   try {
-    await migrate({
+    await runMigrationSource({
       databaseUrl: config.databaseUrl,
       dir: migrationsDir,
       logger,

@@ -4,20 +4,20 @@ import {
   TITLE_MAX_LENGTH,
 } from "../../../../src/domain/notes/note-entity.js";
 import {
-  createNote,
+  createNoteUseCase,
   type CreateNoteDeps,
   type CreateNoteInput,
-} from "../../../../src/domain/notes/use-cases/create-note.js";
-import { FakeNotesRepo } from "../fake-repo.js";
+} from "../../../../src/domain/notes/use-cases/create-note-use-case.js";
+import { FakeNotesRepo } from "../../../support/notes/fake-repo.js";
 
 const now = new Date("2026-01-01T00:00:00.000Z");
 
-describe("createNote", () => {
+describe("createNoteUseCase", () => {
   let repo: FakeNotesRepo;
   let deps: CreateNoteDeps;
 
   function create(input: Partial<CreateNoteInput> = {}) {
-    return createNote(deps, {
+    return createNoteUseCase(deps, {
       ownerId: "alice",
       title: "Groceries",
       body: "milk, eggs",

@@ -23,24 +23,25 @@ const notesPaths = [
   "tests/domain/notes",
   "tests/data/notes",
   "tests/app/http/notes",
+  "tests/support/notes",
 ] as const;
 
 const notesWiringLines = [
   'import { randomUUID } from "node:crypto";',
-  'import { notesRoutes } from "./app/http/notes/routes.js";',
-  'import { createPostgresNotesRepo } from "./data/notes/repo.js";',
-  'import { createNote } from "./domain/notes/use-cases/create-note.js";',
-  'import { getNote } from "./domain/notes/use-cases/get-note.js";',
-  'import { listNotes } from "./domain/notes/use-cases/list-notes.js";',
-  'import { removeNote } from "./domain/notes/use-cases/remove-note.js";',
+  'import { notesRoute } from "./app/http/notes/notes-route.js";',
+  'import { createNotesRepo } from "./data/notes/notes-repo.js";',
+  'import { createNoteUseCase } from "./domain/notes/use-cases/create-note-use-case.js";',
+  'import { getNoteUseCase } from "./domain/notes/use-cases/get-note-use-case.js";',
+  'import { listNotesUseCase } from "./domain/notes/use-cases/list-notes-use-case.js";',
+  'import { removeNoteUseCase } from "./domain/notes/use-cases/remove-note-use-case.js";',
   "const clock = { now: () => new Date() };",
   "const ids = { next: () => randomUUID() };",
-  "const notesRepo = createPostgresNotesRepo(pool);",
-  "const create = createNote.bind(null, { repo: notesRepo, clock, ids });",
-  "const list = listNotes.bind(null, { repo: notesRepo });",
-  "const get = getNote.bind(null, { repo: notesRepo });",
-  "const remove = removeNote.bind(null, { repo: notesRepo });",
-  "routes: [notesRoutes({ notes: { create, list, get, remove } })],",
+  "const notesRepo = createNotesRepo(pool);",
+  "const create = createNoteUseCase.bind(null, { repo: notesRepo, clock, ids });",
+  "const list = listNotesUseCase.bind(null, { repo: notesRepo });",
+  "const get = getNoteUseCase.bind(null, { repo: notesRepo });",
+  "const remove = removeNoteUseCase.bind(null, { repo: notesRepo });",
+  "routes: [notesRoute({ notes: { create, list, get, remove } })],",
 ] as const;
 
 const notesSchemaInclude = "\\i notes.sql";

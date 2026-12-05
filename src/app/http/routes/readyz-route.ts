@@ -7,7 +7,7 @@ const ReadyStatusSchema = z
   .object({ status: z.enum(["ready", "not_ready"]) })
   .openapi("ReadyStatus");
 
-const readyzRoute = createRoute({
+const readyzOperation = createRoute({
   method: "get",
   path: "/readyz",
   tags: ["health"],
@@ -25,9 +25,9 @@ const readyzRoute = createRoute({
   },
 });
 
-export function readyzRoutes(ready: ReadinessCheck): OpenAPIHono {
+export function readyzRoute(ready: ReadinessCheck): OpenAPIHono {
   const routes = new OpenAPIHono({ defaultHook: validationProblemHook });
-  routes.openapi(readyzRoute, async (c) =>
+  routes.openapi(readyzOperation, async (c) =>
     (await ready())
       ? c.json({ status: "ready" as const }, 200)
       : c.json({ status: "not_ready" as const }, 503),

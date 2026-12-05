@@ -1,11 +1,11 @@
 import pg from "pg";
 import type { z } from "zod";
 
-export function createPool(url: string): pg.Pool {
+export function createDbSource(url: string): pg.Pool {
   return new pg.Pool({ connectionString: url });
 }
 
-export async function query<Row>(
+export async function queryDbSource<Row>(
   pool: pg.Pool,
   text: string,
   values: readonly unknown[],
