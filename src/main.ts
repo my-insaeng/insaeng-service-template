@@ -2,8 +2,8 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pino from "pino";
 import type { Logger } from "pino";
-import { loadConfig } from "./app/config.js";
-import { serve } from "./app/http/serve.js";
+import { loadAppConfig } from "./app/app-config.js";
+import { startHttpRunner } from "./app/http/http-runner.js";
 import { runMigrationSource } from "./data/sources/db/migration-source.js";
 import { createDependencies } from "./dependencies.js";
 
@@ -17,7 +17,7 @@ export interface Service {
 export async function main(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Service> {
-  const config = loadConfig(env);
+  const config = loadAppConfig(env);
   const { logger, app, close } = createDependencies(config);
 
   try {
@@ -26,7 +26,7 @@ export async function main(
       dir: migrationsDir,
       logger,
     });
-    const server = await serve(app, config.port);
+    const server = await startHttpRunner(app, config.port);
     logger.info({ port: server.port }, "listening");
 
     return {

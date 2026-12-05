@@ -1,15 +1,15 @@
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
-import { serve } from "../../../src/app/http/serve.js";
-import { createApp } from "../../../src/app/http/server.js";
+import { startHttpRunner } from "../../../src/app/http/http-runner.js";
+import { createHttpServer } from "../../../src/app/http/http-server.js";
 
-describe("serve", () => {
+describe("startHttpRunner", () => {
   it("listens on an ephemeral port and stops cleanly", async () => {
-    const app = createApp({
+    const app = createHttpServer({
       logger: pino({ level: "silent" }),
       ready: () => true,
     });
-    const server = await serve(app, 0);
+    const server = await startHttpRunner(app, 0);
     expect(server.port).toBeGreaterThan(0);
 
     const response = await fetch(
@@ -24,12 +24,14 @@ describe("serve", () => {
   });
 
   it("rejects when the port is taken", async () => {
-    const app = createApp({
+    const app = createHttpServer({
       logger: pino({ level: "silent" }),
       ready: () => true,
     });
-    const first = await serve(app, 0);
-    await expect(serve(app, first.port)).rejects.toThrow(/EADDRINUSE/);
+    const first = await startHttpRunner(app, 0);
+    await expect(startHttpRunner(app, first.port)).rejects.toThrow(
+      /EADDRINUSE/,
+    );
     await first.stop();
   });
 });

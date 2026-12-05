@@ -18,7 +18,8 @@ const notesPaths = [
   "src/domain/notes",
   "src/data/notes",
   "src/app/http/notes",
-  "src/app/http/caller.ts",
+  "src/app/http/caller-middleware.ts",
+  "src/app/http/caller-schema.ts",
   "schema/notes.sql",
   "tests/domain/notes",
   "tests/data/notes",
@@ -166,10 +167,10 @@ async function renamePackage(name: string): Promise<string> {
 }
 
 async function renameApiTitle(name: string): Promise<string> {
-  await rewrite("src/app/http/server.ts", (content) =>
+  await rewrite("src/app/http/http-server.ts", (content) =>
     replaceOnce(content, `"${templateName}"`, `"${name}"`),
   );
-  return "src/app/http/server.ts: renamed the OpenAPI title";
+  return "src/app/http/http-server.ts: renamed the OpenAPI title";
 }
 
 function readmeSections(content: string): Map<string, string> {

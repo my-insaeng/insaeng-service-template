@@ -1,27 +1,22 @@
 import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
-import type { Context } from "hono";
-import {
-  Forbidden,
-  Invalid,
-  NotFound,
-  type Note,
-} from "../../../domain/notes/note-entity.js";
+import type { Note } from "../../../domain/notes/note-entity.js";
 import type { CreateNoteInput } from "../../../domain/notes/use-cases/create-note-use-case.js";
 import type { RemoveNoteInput } from "../../../domain/notes/use-cases/remove-note-use-case.js";
+import { callerMiddleware } from "../caller-middleware.js";
 import {
   CallerHeadersSchema,
-  callerHeader,
-  requireCaller,
-  unauthorizedResponse,
-} from "../caller.js";
-import { problem, problemResponse, validationProblemHook } from "../problem.js";
+  unauthorizedResponseSchema,
+} from "../caller-schema.js";
+import { validationErrorHandler } from "../problem-error-handler.js";
+import { problemResponseSchema } from "../problem-schema.js";
+import { notesErrorHandler } from "./notes-error-handler.js";
 import {
   CreateNoteBodySchema,
   NoteIdParamsSchema,
   NoteListSchema,
   NoteSchema,
-  toNoteResponse,
-} from "./notes-schemas.js";
+  type NoteResponse,
+} from "./notes-schema.js";
 
 export interface NotesUseCases {
   create(input: CreateNoteInput): Promise<Note>;
@@ -34,14 +29,24 @@ export interface NotesRouteDeps {
   notes: NotesUseCases;
 }
 
-const unexpected = problemResponse("Unexpected error");
+const unexpected = problemResponseSchema("Unexpected error");
 
-const createNoteRoute = createRoute({
+function toNoteResponse(note: Note): NoteResponse {
+  return {
+    id: note.id,
+    ownerId: note.ownerId,
+    title: note.title,
+    body: note.body,
+    createdAt: note.createdAt.toISOString(),
+  };
+}
+
+const createNoteOperation = createRoute({
   method: "post",
   path: "/notes",
   tags: ["notes"],
   summary: "Create a note owned by the caller",
-  middleware: requireCaller,
+  middleware: callerMiddleware,
   request: {
     headers: CallerHeadersSchema,
     body: {
@@ -54,107 +59,90 @@ const createNoteRoute = createRoute({
       description: "The created note",
       content: { "application/json": { schema: NoteSchema } },
     },
-    400: problemResponse("Invalid note"),
-    401: unauthorizedResponse,
+    400: problemResponseSchema("Invalid note"),
+    401: unauthorizedResponseSchema,
     500: unexpected,
   },
 });
 
-const listNotesRoute = createRoute({
+const listNotesOperation = createRoute({
   method: "get",
   path: "/notes",
   tags: ["notes"],
   summary: "List the caller's notes, newest first",
-  middleware: requireCaller,
+  middleware: callerMiddleware,
   request: { headers: CallerHeadersSchema },
   responses: {
     200: {
       description: "The caller's notes",
       content: { "application/json": { schema: NoteListSchema } },
     },
-    401: unauthorizedResponse,
+    401: unauthorizedResponseSchema,
     500: unexpected,
   },
 });
 
-const getNoteRoute = createRoute({
+const getNoteOperation = createRoute({
   method: "get",
   path: "/notes/{id}",
   tags: ["notes"],
   summary: "Get a note by id",
-  middleware: requireCaller,
+  middleware: callerMiddleware,
   request: { headers: CallerHeadersSchema, params: NoteIdParamsSchema },
   responses: {
     200: {
       description: "The note",
       content: { "application/json": { schema: NoteSchema } },
     },
-    401: unauthorizedResponse,
-    404: problemResponse("Note not found"),
+    401: unauthorizedResponseSchema,
+    404: problemResponseSchema("Note not found"),
     500: unexpected,
   },
 });
 
-const removeNoteRoute = createRoute({
+const removeNoteOperation = createRoute({
   method: "delete",
   path: "/notes/{id}",
   tags: ["notes"],
   summary: "Delete a note owned by the caller",
-  middleware: requireCaller,
+  middleware: callerMiddleware,
   request: { headers: CallerHeadersSchema, params: NoteIdParamsSchema },
   responses: {
     204: { description: "The note was deleted" },
-    401: unauthorizedResponse,
-    403: problemResponse("The caller does not own the note"),
-    404: problemResponse("Note not found"),
+    401: unauthorizedResponseSchema,
+    403: problemResponseSchema("The caller does not own the note"),
+    404: problemResponseSchema("Note not found"),
     500: unexpected,
   },
 });
 
-function domainProblem(error: Error, c: Context): Response {
-  if (error instanceof Invalid) {
-    return problem(c, {
-      status: 400,
-      detail: error.message,
-      errors: [{ path: error.field, message: error.message }],
-    });
-  }
-  if (error instanceof Forbidden) {
-    return problem(c, { status: 403, detail: error.message });
-  }
-  if (error instanceof NotFound) {
-    return problem(c, { status: 404, detail: error.message });
-  }
-  throw error;
-}
-
 export function notesRoute({ notes }: NotesRouteDeps): OpenAPIHono {
-  const routes = new OpenAPIHono({ defaultHook: validationProblemHook });
+  const routes = new OpenAPIHono({ defaultHook: validationErrorHandler });
 
-  routes.onError(domainProblem);
+  routes.onError(notesErrorHandler);
 
-  routes.openapi(createNoteRoute, async (c) => {
+  routes.openapi(createNoteOperation, async (c) => {
     const note = await notes.create({
-      ownerId: c.req.valid("header")[callerHeader],
+      ownerId: c.req.valid("header")["x-user-id"],
       ...c.req.valid("json"),
     });
     return c.json(toNoteResponse(note), 201);
   });
 
-  routes.openapi(listNotesRoute, async (c) => {
-    const owned = await notes.list(c.req.valid("header")[callerHeader]);
+  routes.openapi(listNotesOperation, async (c) => {
+    const owned = await notes.list(c.req.valid("header")["x-user-id"]);
     return c.json({ notes: owned.map(toNoteResponse) }, 200);
   });
 
-  routes.openapi(getNoteRoute, async (c) => {
+  routes.openapi(getNoteOperation, async (c) => {
     const note = await notes.get(c.req.valid("param").id);
     return c.json(toNoteResponse(note), 200);
   });
 
-  routes.openapi(removeNoteRoute, async (c) => {
+  routes.openapi(removeNoteOperation, async (c) => {
     await notes.remove({
       id: c.req.valid("param").id,
-      actorId: c.req.valid("header")[callerHeader],
+      actorId: c.req.valid("header")["x-user-id"],
     });
     return c.body(null, 204);
   });

@@ -1,8 +1,13 @@
+import { readFile } from "node:fs/promises";
 import { Writable } from "node:stream";
 import { createRoute, z } from "@hono/zod-openapi";
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
-import { apiInfo, createApp } from "../../../src/app/http/server.js";
+import { createHttpServer } from "../../../src/app/http/http-server.js";
+
+const packageJson = JSON.parse(
+  await readFile(new URL("../../../package.json", import.meta.url), "utf8"),
+) as { name: string };
 
 interface LogLine {
   level: number;
@@ -27,12 +32,12 @@ function testLogger() {
 
 function buildApp(ready: () => boolean | Promise<boolean> = () => true) {
   const { logger, lines } = testLogger();
-  return { app: createApp({ logger, ready }), lines };
+  return { app: createHttpServer({ logger, ready }), lines };
 }
 
 const problemContentType = "application/problem+json";
 
-describe("createApp", () => {
+describe("createHttpServer", () => {
   it("answers /healthz with 200", async () => {
     const { app } = buildApp();
     const response = await app.request("/healthz");
@@ -64,7 +69,10 @@ describe("createApp", () => {
       paths: Record<string, { get?: { responses: Record<string, unknown> } }>;
     };
     expect(document.openapi).toBe("3.1.0");
-    expect(document.info).toEqual(apiInfo);
+    expect(document.info).toEqual({
+      title: packageJson.name,
+      version: "0.1.0",
+    });
     expect(
       Object.keys(document.paths["/healthz"]?.get?.responses ?? {}),
     ).toContain("200");

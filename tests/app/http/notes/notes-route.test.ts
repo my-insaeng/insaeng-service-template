@@ -1,7 +1,7 @@
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
 import { notesRoute } from "../../../../src/app/http/notes/notes-route.js";
-import { createApp } from "../../../../src/app/http/server.js";
+import { createHttpServer } from "../../../../src/app/http/http-server.js";
 import type { Note } from "../../../../src/domain/notes/note-entity.js";
 import { createNoteUseCase } from "../../../../src/domain/notes/use-cases/create-note-use-case.js";
 import { getNoteUseCase } from "../../../../src/domain/notes/use-cases/get-note-use-case.js";
@@ -28,7 +28,7 @@ function buildApp(...seed: Note[]) {
     get: getNoteUseCase.bind(null, { repo }),
     remove: removeNoteUseCase.bind(null, { repo }),
   };
-  const app = createApp({
+  const app = createHttpServer({
     logger: pino({ level: "silent" }),
     ready: () => true,
     routes: [notesRoute({ notes })],

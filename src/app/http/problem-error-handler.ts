@@ -1,40 +1,31 @@
 import { STATUS_CODES } from "node:http";
-import { z } from "@hono/zod-openapi";
 import type { Hook } from "@hono/zod-openapi";
 import type { Context, Env } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { Problem } from "./problem-schema.js";
 
-export const problemContentType = "application/problem+json";
+const problemContentType = "application/problem+json";
 
-export const ProblemSchema = z
-  .object({
-    type: z.string(),
-    title: z.string(),
-    status: z.number().int(),
-    detail: z.string(),
-    instance: z.string(),
-    errors: z
-      .array(z.object({ path: z.string(), message: z.string() }))
-      .optional(),
-  })
-  .openapi("Problem");
+type ProblemErrors = Problem["errors"];
 
-export type Problem = z.infer<typeof ProblemSchema>;
-
-export function problemResponse(description: string) {
-  return {
-    description,
-    content: { [problemContentType]: { schema: ProblemSchema } },
-  };
-}
-
-export interface ProblemInput {
+interface ProblemInput {
   status: ContentfulStatusCode;
   detail: string;
-  errors?: Problem["errors"];
+  errors?: ProblemErrors;
 }
 
-export function problem(c: Context, input: ProblemInput): Response {
+export class ProblemException extends HTTPException {
+  constructor(
+    status: ContentfulStatusCode,
+    detail: string,
+    readonly errors?: ProblemErrors,
+  ) {
+    super(status, { message: detail });
+  }
+}
+
+function problem(c: Context, input: ProblemInput): Response {
   const body: Problem = {
     type: "about:blank",
     title: STATUS_CODES[input.status] ?? "Error",
@@ -48,7 +39,21 @@ export function problem(c: Context, input: ProblemInput): Response {
   });
 }
 
-export const validationProblemHook: Hook<unknown, Env, string, unknown> = (
+export function problemErrorHandler(error: Error, c: Context): Response {
+  if (error instanceof HTTPException && error.status < 500) {
+    return problem(c, {
+      status: error.status,
+      detail: error.message,
+      ...(error instanceof ProblemException && { errors: error.errors }),
+    });
+  }
+  return problem(c, {
+    status: 500,
+    detail: "An unexpected error occurred.",
+  });
+}
+
+export const validationErrorHandler: Hook<unknown, Env, string, unknown> = (
   result,
   c,
 ) => {

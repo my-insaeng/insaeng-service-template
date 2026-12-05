@@ -1,5 +1,4 @@
 import { z } from "@hono/zod-openapi";
-import type { Note } from "../../../domain/notes/note-entity.js";
 
 export const NoteIdParamsSchema = z.object({
   id: z.string().openapi({
@@ -30,13 +29,3 @@ export const CreateNoteBodySchema = z
     body: z.string().openapi({ example: "milk, eggs" }),
   })
   .openapi("CreateNote");
-
-export function toNoteResponse(note: Note): NoteResponse {
-  return {
-    id: note.id,
-    ownerId: note.ownerId,
-    title: note.title,
-    body: note.body,
-    createdAt: note.createdAt.toISOString(),
-  };
-}

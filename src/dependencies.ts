@@ -3,9 +3,9 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import pino from "pino";
 import type { Logger } from "pino";
 import type pg from "pg";
-import type { Config } from "./app/config.js";
+import type { AppConfig } from "./app/app-config.js";
 import { notesRoute } from "./app/http/notes/notes-route.js";
-import { createApp } from "./app/http/server.js";
+import { createHttpServer } from "./app/http/http-server.js";
 import { createNotesRepo } from "./data/notes/notes-repo.js";
 import { createDbSource } from "./data/sources/db/db-source.js";
 import { createNoteUseCase } from "./domain/notes/use-cases/create-note-use-case.js";
@@ -36,7 +36,7 @@ function createDatabasePool(databaseUrl: string, logger: Logger): pg.Pool {
   return pool;
 }
 
-export function createDependencies(config: Config): Dependencies {
+export function createDependencies(config: AppConfig): Dependencies {
   // External
   const clock = { now: () => new Date() };
   const ids = { next: () => randomUUID() };
@@ -53,7 +53,7 @@ export function createDependencies(config: Config): Dependencies {
   const remove = removeNoteUseCase.bind(null, { repo: notesRepo });
 
   // App
-  const app = createApp({
+  const app = createHttpServer({
     logger,
     ready: () => isDatabaseReachable(pool),
     routes: [notesRoute({ notes: { create, list, get, remove } })],

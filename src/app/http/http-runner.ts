@@ -20,7 +20,10 @@ function close(server: ServerType): Promise<void> {
   });
 }
 
-export function serve(app: FetchApp, port: number): Promise<RunningServer> {
+export function startHttpRunner(
+  app: FetchApp,
+  port: number,
+): Promise<RunningServer> {
   return new Promise((resolve, reject) => {
     const server = listen({ fetch: app.fetch, port }, (info) => {
       server.off("error", reject);
