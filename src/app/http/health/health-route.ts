@@ -1,16 +1,9 @@
-import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
 import { validationErrorHandler } from "../problem-error-handler.js";
 import { problemResponseSchema } from "../problem-schema.js";
+import { HealthStatusSchema, ReadyStatusSchema } from "./health-schema.js";
 
 export type ReadinessCheck = () => boolean | Promise<boolean>;
-
-const HealthStatusSchema = z
-  .object({ status: z.literal("ok") })
-  .openapi("HealthStatus");
-
-const ReadyStatusSchema = z
-  .object({ status: z.enum(["ready", "not_ready"]) })
-  .openapi("ReadyStatus");
 
 const unexpected = problemResponseSchema("Unexpected error");
 
