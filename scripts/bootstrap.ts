@@ -18,29 +18,31 @@ const notesPaths = [
   "src/domain/notes",
   "src/data/notes",
   "src/app/http/notes",
-  "src/app/http/caller.ts",
+  "src/app/http/caller-middleware.ts",
+  "src/app/http/caller-schema.ts",
   "schema/notes.sql",
   "tests/domain/notes",
   "tests/data/notes",
   "tests/app/http/notes",
+  "tests/support/notes",
 ] as const;
 
 const notesWiringLines = [
   'import { randomUUID } from "node:crypto";',
-  'import { notesRoutes } from "./app/http/notes/routes.js";',
-  'import { createPostgresNotesRepo } from "./data/notes/repo.js";',
-  'import { createNote } from "./domain/notes/use-cases/create-note.js";',
-  'import { getNote } from "./domain/notes/use-cases/get-note.js";',
-  'import { listNotes } from "./domain/notes/use-cases/list-notes.js";',
-  'import { removeNote } from "./domain/notes/use-cases/remove-note.js";',
+  'import { notesRoute } from "./app/http/notes/notes-route.js";',
+  'import { createNotesRepo } from "./data/notes/notes-repo.js";',
+  'import { createNoteUseCase } from "./domain/notes/use-cases/create-note-use-case.js";',
+  'import { getNoteUseCase } from "./domain/notes/use-cases/get-note-use-case.js";',
+  'import { listNotesUseCase } from "./domain/notes/use-cases/list-notes-use-case.js";',
+  'import { removeNoteUseCase } from "./domain/notes/use-cases/remove-note-use-case.js";',
   "const clock = { now: () => new Date() };",
   "const ids = { next: () => randomUUID() };",
-  "const notesRepo = createPostgresNotesRepo(pool);",
-  "const create = createNote.bind(null, { repo: notesRepo, clock, ids });",
-  "const list = listNotes.bind(null, { repo: notesRepo });",
-  "const get = getNote.bind(null, { repo: notesRepo });",
-  "const remove = removeNote.bind(null, { repo: notesRepo });",
-  "routes: [notesRoutes({ notes: { create, list, get, remove } })],",
+  "const notesRepo = createNotesRepo(pool);",
+  "const create = createNoteUseCase.bind(null, { repo: notesRepo, clock, ids });",
+  "const list = listNotesUseCase.bind(null, { repo: notesRepo });",
+  "const get = getNoteUseCase.bind(null, { repo: notesRepo });",
+  "const remove = removeNoteUseCase.bind(null, { repo: notesRepo });",
+  "routes: [notesRoute({ notes: { create, list, get, remove } })],",
 ] as const;
 
 const notesSchemaInclude = "\\i notes.sql";
@@ -165,10 +167,10 @@ async function renamePackage(name: string): Promise<string> {
 }
 
 async function renameApiTitle(name: string): Promise<string> {
-  await rewrite("src/app/http/server.ts", (content) =>
+  await rewrite("src/app/http/http-server.ts", (content) =>
     replaceOnce(content, `"${templateName}"`, `"${name}"`),
   );
-  return "src/app/http/server.ts: renamed the OpenAPI title";
+  return "src/app/http/http-server.ts: renamed the OpenAPI title";
 }
 
 function readmeSections(content: string): Map<string, string> {

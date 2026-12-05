@@ -1,9 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { afterAll } from "vitest";
-import { createPostgresNotesRepo } from "../../../src/data/notes/repo.js";
-import { createPool } from "../../../src/data/sources/db/client.js";
-import { migrate } from "../../../src/data/sources/db/migrate.js";
-import { describeNotesRepoContract } from "../../domain/notes/notes-repo-contract.js";
+import { createNotesRepo } from "../../../src/data/notes/notes-repo.js";
+import { createDbSource } from "../../../src/data/sources/db/db-source.js";
+import { runMigrationSource } from "../../../src/data/sources/db/migration-source.js";
+import { describeNotesRepoContract } from "../../support/notes/notes-repo-contract.js";
 import { freshDatabase } from "../../support/fresh-database.js";
 
 const migrationsDir = fileURLToPath(
@@ -17,12 +17,16 @@ const silentLogger = {
 };
 
 const databaseUrl = await freshDatabase();
-await migrate({ databaseUrl, dir: migrationsDir, logger: silentLogger });
+await runMigrationSource({
+  databaseUrl,
+  dir: migrationsDir,
+  logger: silentLogger,
+});
 
-const pool = createPool(databaseUrl);
+const pool = createDbSource(databaseUrl);
 afterAll(() => pool.end());
 
 describeNotesRepoContract("Postgres", async () => {
   await pool.query("TRUNCATE notes");
-  return createPostgresNotesRepo(pool);
+  return createNotesRepo(pool);
 });

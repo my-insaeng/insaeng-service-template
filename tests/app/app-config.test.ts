@@ -1,29 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
-import { loadConfig } from "../../src/app/config.js";
+import { loadAppConfig } from "../../src/app/app-config.js";
 
 const databaseUrl = "postgres://app:secret@localhost:5432/app";
 
 function thrown(env: NodeJS.ProcessEnv): Error {
   try {
-    loadConfig(env);
+    loadAppConfig(env);
   } catch (error) {
     if (error instanceof Error) {
       return error;
     }
     throw error;
   }
-  throw new Error("expected loadConfig to throw");
+  throw new Error("expected loadAppConfig to throw");
 }
 
 function errorMessage(env: NodeJS.ProcessEnv): string {
   return thrown(env).message;
 }
 
-describe("loadConfig", () => {
+describe("loadAppConfig", () => {
   it("returns every field from valid input", () => {
     expect(
-      loadConfig({
+      loadAppConfig({
         PORT: "8080",
         DATABASE_URL: databaseUrl,
         LOG_LEVEL: "debug",
@@ -38,7 +38,7 @@ describe("loadConfig", () => {
   });
 
   it("applies defaults for the optional keys", () => {
-    expect(loadConfig({ DATABASE_URL: databaseUrl })).toStrictEqual({
+    expect(loadAppConfig({ DATABASE_URL: databaseUrl })).toStrictEqual({
       port: 3000,
       databaseUrl,
       logLevel: "info",
@@ -47,7 +47,7 @@ describe("loadConfig", () => {
   });
 
   it("coerces PORT to an integer", () => {
-    const config = loadConfig({ PORT: "4000", DATABASE_URL: databaseUrl });
+    const config = loadAppConfig({ PORT: "4000", DATABASE_URL: databaseUrl });
 
     expect(config.port).toBe(4000);
   });
@@ -60,7 +60,7 @@ describe("loadConfig", () => {
 
   it("ignores unrelated variables", () => {
     expect(
-      loadConfig({ DATABASE_URL: databaseUrl, HOME: "/root" }),
+      loadAppConfig({ DATABASE_URL: databaseUrl, HOME: "/root" }),
     ).not.toHaveProperty("HOME");
   });
 

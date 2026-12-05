@@ -3,15 +3,15 @@ import {
   Forbidden,
   NotFound,
 } from "../../../../src/domain/notes/note-entity.js";
-import { removeNote } from "../../../../src/domain/notes/use-cases/remove-note.js";
-import { aNote, FakeNotesRepo } from "../fake-repo.js";
+import { removeNoteUseCase } from "../../../../src/domain/notes/use-cases/remove-note-use-case.js";
+import { aNote, FakeNotesRepo } from "../../../support/notes/fake-repo.js";
 
-describe("removeNote", () => {
+describe("removeNoteUseCase", () => {
   it("lets the owner delete their note", async () => {
     const note = aNote({ ownerId: "alice" });
     const repo = new FakeNotesRepo(note);
 
-    await removeNote({ repo }, { id: note.id, actorId: "alice" });
+    await removeNoteUseCase({ repo }, { id: note.id, actorId: "alice" });
 
     expect(repo.notes.has(note.id)).toBe(false);
   });
@@ -21,7 +21,7 @@ describe("removeNote", () => {
     const repo = new FakeNotesRepo(note);
 
     await expect(
-      removeNote({ repo }, { id: note.id, actorId: "bob" }),
+      removeNoteUseCase({ repo }, { id: note.id, actorId: "bob" }),
     ).rejects.toBeInstanceOf(Forbidden);
     expect(repo.notes.has(note.id)).toBe(true);
   });
@@ -30,7 +30,7 @@ describe("removeNote", () => {
     const repo = new FakeNotesRepo();
 
     await expect(
-      removeNote({ repo }, { id: "missing", actorId: "alice" }),
+      removeNoteUseCase({ repo }, { id: "missing", actorId: "alice" }),
     ).rejects.toBeInstanceOf(NotFound);
   });
 });

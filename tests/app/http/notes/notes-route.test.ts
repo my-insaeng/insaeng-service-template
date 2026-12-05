@@ -1,13 +1,13 @@
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
-import { notesRoutes } from "../../../../src/app/http/notes/routes.js";
-import { createApp } from "../../../../src/app/http/server.js";
+import { notesRoute } from "../../../../src/app/http/notes/notes-route.js";
+import { createHttpServer } from "../../../../src/app/http/http-server.js";
 import type { Note } from "../../../../src/domain/notes/note-entity.js";
-import { createNote } from "../../../../src/domain/notes/use-cases/create-note.js";
-import { getNote } from "../../../../src/domain/notes/use-cases/get-note.js";
-import { listNotes } from "../../../../src/domain/notes/use-cases/list-notes.js";
-import { removeNote } from "../../../../src/domain/notes/use-cases/remove-note.js";
-import { FakeNotesRepo, aNote } from "../../../domain/notes/fake-repo.js";
+import { createNoteUseCase } from "../../../../src/domain/notes/use-cases/create-note-use-case.js";
+import { getNoteUseCase } from "../../../../src/domain/notes/use-cases/get-note-use-case.js";
+import { listNotesUseCase } from "../../../../src/domain/notes/use-cases/list-notes-use-case.js";
+import { removeNoteUseCase } from "../../../../src/domain/notes/use-cases/remove-note-use-case.js";
+import { FakeNotesRepo, aNote } from "../../../support/notes/fake-repo.js";
 
 const problemContentType = "application/problem+json";
 const fixedNow = new Date("2026-06-01T12:00:00.000Z");
@@ -23,15 +23,15 @@ function buildApp(...seed: Note[]) {
     },
   };
   const notes = {
-    create: createNote.bind(null, { repo, clock, ids }),
-    list: listNotes.bind(null, { repo }),
-    get: getNote.bind(null, { repo }),
-    remove: removeNote.bind(null, { repo }),
+    create: createNoteUseCase.bind(null, { repo, clock, ids }),
+    list: listNotesUseCase.bind(null, { repo }),
+    get: getNoteUseCase.bind(null, { repo }),
+    remove: removeNoteUseCase.bind(null, { repo }),
   };
-  const app = createApp({
+  const app = createHttpServer({
     logger: pino({ level: "silent" }),
     ready: () => true,
-    routes: [notesRoutes({ notes })],
+    routes: [notesRoute({ notes })],
   });
   return { app, repo };
 }

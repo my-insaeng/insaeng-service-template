@@ -19,7 +19,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(nodeEnvs).default("development"),
 });
 
-export interface Config {
+export interface AppConfig {
   port: number;
   databaseUrl: string;
   logLevel: (typeof logLevels)[number];
@@ -34,7 +34,7 @@ function formatIssues(error: z.ZodError): string {
   return ["Invalid config:", ...lines].join("\n");
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv): Config {
+export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
   const result = envSchema.safeParse(env);
   if (!result.success) {
     throw new Error(formatIssues(result.error), { cause: result.error });

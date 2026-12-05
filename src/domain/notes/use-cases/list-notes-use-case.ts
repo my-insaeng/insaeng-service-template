@@ -5,7 +5,7 @@ export interface ListNotesDeps {
   repo: NotesRepo;
 }
 
-export function listNotes(
+export function listNotesUseCase(
   { repo }: ListNotesDeps,
   ownerId: string,
 ): Promise<Note[]> {
