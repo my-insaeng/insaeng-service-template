@@ -1,8 +1,4 @@
-import {
-  Forbidden,
-  Invalid,
-  NotFound,
-} from "../../../domain/notes/note-entity.js";
+import { Invalid, NotFound } from "../../../domain/notes/note-entity.js";
 import { createProblemErrorHandler } from "../problem-error-handler.js";
 
 export const notesErrorHandler = createProblemErrorHandler((error) => {
@@ -12,9 +8,6 @@ export const notesErrorHandler = createProblemErrorHandler((error) => {
       detail: error.message,
       errors: [{ path: error.field, message: error.message }],
     };
-  }
-  if (error instanceof Forbidden) {
-    return { status: 403, detail: error.message };
   }
   if (error instanceof NotFound) {
     return { status: 404, detail: error.message };

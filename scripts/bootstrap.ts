@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { access, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import {
   applyRepoSettings,
   parseRuleset,
@@ -19,6 +21,7 @@ const notesPaths = [
   "src/data/notes",
   "src/app/http/notes",
   "schema/notes.sql",
+  "authz/policies/notes.cedar",
   "tests/domain/notes",
   "tests/data/notes",
   "tests/app/http/notes",
@@ -39,12 +42,21 @@ const notesWiringLines = [
   "const { assertCan } = auth;",
   "const create = new CreateNoteUseCaseImpl(notesRepo, clock, ids, assertCan);",
   "const list = new ListNotesUseCaseImpl(notesRepo, assertCan);",
-  "const get = new GetNoteUseCaseImpl(notesRepo);",
-  "const remove = new RemoveNoteUseCaseImpl(notesRepo, get);",
+  "const get = new GetNoteUseCaseImpl(notesRepo, assertCan);",
+  "const remove = new RemoveNoteUseCaseImpl(notesRepo, get, assertCan);",
   "routes: [new NotesRoute({ create, list, get, remove })],",
 ] as const;
 
 const notesSchemaInclude = "\\i notes.sql";
+
+const authzSchemaPath = "authz/schema.cedarschema";
+
+const authzEntityPath = "src/domain/authz/authz-entity.ts";
+
+const baseAuthzSchema = `entity Role;
+entity User in [Role];
+entity Client in [Role];
+`;
 
 const notesMigrationSuffix = "_notes.sql";
 
@@ -217,6 +229,15 @@ async function removeNotesSchemaInclude(): Promise<string> {
   return "schema/index.sql: dropped the notes include";
 }
 
+async function resetAuthz(): Promise<string[]> {
+  await writeFile(fromRoot(authzSchemaPath), baseAuthzSchema);
+  await promisify(execFile)("pnpm", ["authz:types"], { cwd: repoRoot });
+  return [
+    `${authzSchemaPath}: kept only the Role, User and Client entities`,
+    `${authzEntityPath}: regenerated`,
+  ];
+}
+
 async function unwireNotes(): Promise<string> {
   await rewrite("src/dependencies.ts", (content) =>
     withoutLines(content, notesWiringLines),
@@ -252,6 +273,7 @@ const changes = [
   ...(await removeNotesPaths()),
   ...(await removeNotesMigrations()),
   await removeNotesSchemaInclude(),
+  ...(await resetAuthz()),
   await unwireNotes(),
   ...(await removeBootstrap()),
 ];

@@ -24,17 +24,6 @@ export class NotFound extends Error {
   }
 }
 
-export class Forbidden extends Error {
-  override readonly name = "Forbidden";
-
-  constructor(
-    readonly noteId: string,
-    readonly actorId: string,
-  ) {
-    super(`User ${actorId} may not change note ${noteId}`);
-  }
-}
-
 export class Invalid extends Error {
   override readonly name = "Invalid";
 

@@ -48,12 +48,13 @@ function buildApp(...seed: Note[]) {
       return `generated-${String(counter)}`;
     },
   };
-  const get = new GetNoteUseCaseImpl(repo);
+  const { assertCan } = auth;
+  const get = new GetNoteUseCaseImpl(repo, assertCan);
   const notes = {
-    create: new CreateNoteUseCaseImpl(repo, clock, ids, auth.assertCan),
-    list: new ListNotesUseCaseImpl(repo, auth.assertCan),
+    create: new CreateNoteUseCaseImpl(repo, clock, ids, assertCan),
+    list: new ListNotesUseCaseImpl(repo, assertCan),
     get,
-    remove: new RemoveNoteUseCaseImpl(repo, get),
+    remove: new RemoveNoteUseCaseImpl(repo, get, assertCan),
   };
   const { app } = new HonoHttpServer({
     logger: pino({ level: "silent" }),
@@ -185,6 +186,18 @@ describe("GET /notes/{id}", () => {
     });
   });
 
+  it("lets a viewer read another user's note", async () => {
+    const { app } = buildApp(aNote({ id: "note-1" }));
+    const response = await app.request("/notes/note-1", as("victor"));
+    expect(response.status).toBe(200);
+  });
+
+  it("answers a caller without a role with a 403 problem", async () => {
+    const { app } = buildApp(aNote({ id: "note-1" }));
+    const response = await app.request("/notes/note-1", as("nadia"));
+    await expectProblem(response, 403);
+  });
+
   it("answers a missing note with a 404 problem", async () => {
     const { app } = buildApp();
     const response = await app.request("/notes/nope", as("alice"));
@@ -211,7 +224,8 @@ describe("DELETE /notes/{id}", () => {
       "/notes/note-1",
       as("bob", { method: "DELETE" }),
     );
-    await expectProblem(response, 403);
+    const body = await expectProblem(response, 403);
+    expect(body.detail).toBe("The caller may not notes:delete");
     expect(repo.notes.has("note-1")).toBe(true);
   });
 
@@ -324,7 +338,7 @@ describe("the OpenAPI document", () => {
       expect.arrayContaining(["200", "401", "403"]),
     );
     expect(Object.keys(operations.get?.responses ?? {})).toEqual(
-      expect.arrayContaining(["200", "401", "404"]),
+      expect.arrayContaining(["200", "401", "403", "404"]),
     );
     expect(Object.keys(operations.delete?.responses ?? {})).toEqual(
       expect.arrayContaining(["204", "401", "403", "404"]),
