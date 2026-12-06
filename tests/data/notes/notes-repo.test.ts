@@ -3,7 +3,7 @@ import { afterAll } from "vitest";
 import { z } from "zod";
 import { PostgresNotesRepo } from "../../../src/data/notes/notes-repo.js";
 import { PostgresDbSource } from "../../../src/data/sources/db/db-source.js";
-import { runMigrationSource } from "../../../src/data/sources/db/migration-source.js";
+import { NodePgMigrationSource } from "../../../src/data/sources/db/migration-source.js";
 import { describeNotesRepoContract } from "../../support/notes/notes-repo-contract.js";
 import { freshDatabase } from "../../support/fresh-database.js";
 
@@ -18,11 +18,11 @@ const silentLogger = {
 };
 
 const databaseUrl = await freshDatabase();
-await runMigrationSource({
+await new NodePgMigrationSource({
   databaseUrl,
   dir: migrationsDir,
   logger: silentLogger,
-});
+}).run();
 
 const db = new PostgresDbSource({ databaseUrl, logger: silentLogger });
 afterAll(() => db.close());

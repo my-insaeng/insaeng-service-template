@@ -34,16 +34,21 @@ function formatIssues(error: z.ZodError): string {
   return ["Invalid config:", ...lines].join("\n");
 }
 
-export function loadAppConfig(env: NodeJS.ProcessEnv): AppConfig {
-  const result = envSchema.safeParse(env);
-  if (!result.success) {
-    throw new Error(formatIssues(result.error), { cause: result.error });
+export class EnvAppConfig implements AppConfig {
+  readonly port: number;
+  readonly databaseUrl: string;
+  readonly logLevel: (typeof logLevels)[number];
+  readonly nodeEnv: (typeof nodeEnvs)[number];
+
+  constructor(env: NodeJS.ProcessEnv) {
+    const result = envSchema.safeParse(env);
+    if (!result.success) {
+      throw new Error(formatIssues(result.error), { cause: result.error });
+    }
+    const { PORT, DATABASE_URL, LOG_LEVEL, NODE_ENV } = result.data;
+    this.port = PORT;
+    this.databaseUrl = DATABASE_URL;
+    this.logLevel = LOG_LEVEL;
+    this.nodeEnv = NODE_ENV;
   }
-  const { PORT, DATABASE_URL, LOG_LEVEL, NODE_ENV } = result.data;
-  return {
-    port: PORT,
-    databaseUrl: DATABASE_URL,
-    logLevel: LOG_LEVEL,
-    nodeEnv: NODE_ENV,
-  };
 }

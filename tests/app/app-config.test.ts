@@ -1,35 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
-import { loadAppConfig } from "../../src/app/app-config.js";
+import { EnvAppConfig } from "../../src/app/app-config.js";
 
 const databaseUrl = "postgres://app:secret@localhost:5432/app";
 
 function thrown(env: NodeJS.ProcessEnv): Error {
   try {
-    loadAppConfig(env);
+    new EnvAppConfig(env);
   } catch (error) {
     if (error instanceof Error) {
       return error;
     }
     throw error;
   }
-  throw new Error("expected loadAppConfig to throw");
+  throw new Error("expected EnvAppConfig to throw");
 }
 
 function errorMessage(env: NodeJS.ProcessEnv): string {
   return thrown(env).message;
 }
 
-describe("loadAppConfig", () => {
+describe("EnvAppConfig", () => {
   it("returns every field from valid input", () => {
     expect(
-      loadAppConfig({
+      new EnvAppConfig({
         PORT: "8080",
         DATABASE_URL: databaseUrl,
         LOG_LEVEL: "debug",
         NODE_ENV: "production",
       }),
-    ).toStrictEqual({
+    ).toEqual({
       port: 8080,
       databaseUrl,
       logLevel: "debug",
@@ -38,7 +38,7 @@ describe("loadAppConfig", () => {
   });
 
   it("applies defaults for the optional keys", () => {
-    expect(loadAppConfig({ DATABASE_URL: databaseUrl })).toStrictEqual({
+    expect(new EnvAppConfig({ DATABASE_URL: databaseUrl })).toEqual({
       port: 3000,
       databaseUrl,
       logLevel: "info",
@@ -47,7 +47,10 @@ describe("loadAppConfig", () => {
   });
 
   it("coerces PORT to an integer", () => {
-    const config = loadAppConfig({ PORT: "4000", DATABASE_URL: databaseUrl });
+    const config = new EnvAppConfig({
+      PORT: "4000",
+      DATABASE_URL: databaseUrl,
+    });
 
     expect(config.port).toBe(4000);
   });
@@ -60,7 +63,7 @@ describe("loadAppConfig", () => {
 
   it("ignores unrelated variables", () => {
     expect(
-      loadAppConfig({ DATABASE_URL: databaseUrl, HOME: "/root" }),
+      new EnvAppConfig({ DATABASE_URL: databaseUrl, HOME: "/root" }),
     ).not.toHaveProperty("HOME");
   });
 

@@ -8,7 +8,7 @@ import {
 } from "@testcontainers/postgresql";
 import pg from "pg";
 import {
-  runMigrationSource,
+  NodePgMigrationSource,
   type MigrationLogger,
 } from "../src/data/sources/db/migration-source.js";
 import { pgschemaBinary, repoRoot } from "./pgschema.js";
@@ -99,11 +99,11 @@ export async function planSchemaChange(): Promise<string> {
   const container = await new PostgreSqlContainer("postgres:18").start();
   try {
     await createPlanDatabase(container);
-    await runMigrationSource({
+    await new NodePgMigrationSource({
       databaseUrl: container.getConnectionUri(),
       dir: migrationsDir,
       logger: quietLogger,
-    });
+    }).run();
     return await runPlan(container, binary);
   } finally {
     await container.stop();
