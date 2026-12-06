@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import { createAuth } from "@insaeng/auth";
 import pino from "pino";
 import type { Logger } from "pino";
 import type { AppConfig } from "./app/app-config.js";
@@ -14,6 +16,8 @@ import { GetNoteUseCaseImpl } from "./domain/notes/use-cases/get-note-use-case.j
 import { ListNotesUseCaseImpl } from "./domain/notes/use-cases/list-notes-use-case.js";
 import { RemoveNoteUseCaseImpl } from "./domain/notes/use-cases/remove-note-use-case.js";
 
+const authzDir = fileURLToPath(new URL("../authz", import.meta.url));
+
 export interface Dependencies {
   logger: Logger;
   app: OpenAPIHono;
@@ -25,6 +29,12 @@ export function createDependencies(config: AppConfig): Dependencies {
   const clock = { now: () => new Date() };
   const ids = { next: () => randomUUID() };
   const logger = pino({ level: config.logLevel });
+  const auth = createAuth({
+    jwksUrl: config.authJwksUrl,
+    issuer: config.authIssuer,
+    audience: config.authAudience,
+    authzDir,
+  });
 
   // Data
   const db = new PostgresDbSource({ databaseUrl: config.databaseUrl, logger });
@@ -39,6 +49,7 @@ export function createDependencies(config: AppConfig): Dependencies {
   // App
   const server: HttpServer = new HonoHttpServer({
     logger,
+    verifyAccessToken: auth.verifyAccessToken,
     health: new HealthRoute(() => db.ping()),
     routes: [new NotesRoute({ create, list, get, remove })],
   });

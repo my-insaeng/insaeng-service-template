@@ -18,8 +18,6 @@ const notesPaths = [
   "src/domain/notes",
   "src/data/notes",
   "src/app/http/notes",
-  "src/app/http/caller-middleware.ts",
-  "src/app/http/caller-schema.ts",
   "schema/notes.sql",
   "tests/domain/notes",
   "tests/data/notes",

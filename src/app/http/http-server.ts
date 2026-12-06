@@ -1,6 +1,13 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import {
+  Forbidden,
+  Unauthenticated,
+  type VerifyAccessTokenUseCase,
+} from "@insaeng/auth/domain";
+import { authErrorHandler, createAuthMiddleware } from "@insaeng/auth/hono";
 import { HTTPException } from "hono/http-exception";
 import type { Logger } from "pino";
+import { bearerSecuritySchemesSchema } from "./auth-schema.js";
 import {
   problemErrorHandler,
   validationErrorHandler,
@@ -21,6 +28,7 @@ export interface HttpServer {
 
 export interface HonoHttpServerDeps {
   logger: Logger;
+  verifyAccessToken: VerifyAccessTokenUseCase;
   health: HttpRoute;
   routes?: readonly HttpRoute[];
 }
@@ -32,7 +40,12 @@ export class HonoHttpServer implements HttpServer {
   });
   private readonly logger: Logger;
 
-  constructor({ logger, health, routes = [] }: HonoHttpServerDeps) {
+  constructor({
+    logger,
+    verifyAccessToken,
+    health,
+    routes = [],
+  }: HonoHttpServerDeps) {
     this.logger = logger;
 
     this.app.use(async (c, next) => {
@@ -50,15 +63,25 @@ export class HonoHttpServer implements HttpServer {
     });
 
     health.register(this.app);
-    for (const route of routes) {
-      route.register(this.features);
-    }
-    this.app.route("/", this.features);
-
     this.app.doc31("/openapi.json", {
       openapi: "3.1.0",
       info: apiInfo,
     });
+    for (const [name, scheme] of Object.entries(bearerSecuritySchemesSchema)) {
+      this.app.openAPIRegistry.registerComponent(
+        "securitySchemes",
+        name,
+        scheme,
+      );
+    }
+
+    for (const route of routes) {
+      route.register(this.features);
+    }
+    this.app.use(
+      createAuthMiddleware({ app: this.features, verifyAccessToken }),
+    );
+    this.app.route("/", this.features);
 
     this.app.notFound((c) =>
       problemErrorHandler(
@@ -70,6 +93,9 @@ export class HonoHttpServer implements HttpServer {
     );
 
     this.app.onError((error, c) => {
+      if (error instanceof Forbidden || error instanceof Unauthenticated) {
+        return authErrorHandler(error, c);
+      }
       const response = problemErrorHandler(error, c);
       if (response.status >= 500) {
         this.logger.error(

@@ -49,10 +49,10 @@ export function problemErrorHandler(error: Error, c: Context): Response {
   });
 }
 
-export const validationErrorHandler: Hook<unknown, Env, string, unknown> = (
-  result,
-  c,
-) => {
+export function validationErrorHandler<E extends Env>(
+  result: Parameters<Hook<unknown, E, string, unknown>>[0],
+  c: Context<E>,
+): Response | undefined {
   if (result.success) {
     return undefined;
   }
@@ -64,4 +64,4 @@ export const validationErrorHandler: Hook<unknown, Env, string, unknown> = (
       message: issue.message,
     })),
   });
-};
+}
