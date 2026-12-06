@@ -95,6 +95,7 @@ const getNoteOperation = createRoute({
       content: { "application/json": { schema: NoteSchema } },
     },
     401: unauthenticatedResponseSchema,
+    403: forbidden,
     404: problemResponseSchema("Note not found"),
     500: unexpected,
   },
@@ -110,7 +111,7 @@ const removeNoteOperation = createRoute({
   responses: {
     204: { description: "The note was deleted" },
     401: unauthenticatedResponseSchema,
-    403: problemResponseSchema("The caller does not own the note"),
+    403: forbidden,
     404: problemResponseSchema("Note not found"),
     500: unexpected,
   },
@@ -142,14 +143,17 @@ export class NotesRoute implements HttpRoute {
     });
 
     routes.openapi(getNoteOperation, async (c) => {
-      const note = await this.notes.get.execute(c.req.valid("param").id);
+      const note = await this.notes.get.execute({
+        id: c.req.valid("param").id,
+        caller: c.get("principal"),
+      });
       return c.json(toNoteResponse(note), 200);
     });
 
     routes.openapi(removeNoteOperation, async (c) => {
       await this.notes.remove.execute({
         id: c.req.valid("param").id,
-        actorId: c.get("principal").id,
+        caller: c.get("principal"),
       });
       return c.body(null, 204);
     });

@@ -44,8 +44,8 @@ export function createDependencies(config: AppConfig): Dependencies {
   const { assertCan } = auth;
   const create = new CreateNoteUseCaseImpl(notesRepo, clock, ids, assertCan);
   const list = new ListNotesUseCaseImpl(notesRepo, assertCan);
-  const get = new GetNoteUseCaseImpl(notesRepo);
-  const remove = new RemoveNoteUseCaseImpl(notesRepo, get);
+  const get = new GetNoteUseCaseImpl(notesRepo, assertCan);
+  const remove = new RemoveNoteUseCaseImpl(notesRepo, get, assertCan);
 
   // App
   const server: HttpServer = new HonoHttpServer({

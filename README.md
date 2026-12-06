@@ -36,7 +36,8 @@ pnpm bootstrap acme-billing
 It turns the template into a named, empty service:
 
 - Names the package, the README and the OpenAPI title after the service.
-- Removes the example notes feature: its domain, data, routes, schema, migration, tests and wiring. Authentication stays: every route you add declares its `security`.
+- Removes the example notes feature: its domain, data, routes, schema, migration, policies, tests and wiring. Authentication stays: every route you add declares its `security`.
+- Resets `authz/schema.cedarschema` to the `Role`, `User` and `Client` entities and regenerates `src/domain/authz/authz-entity.ts`.
 - Rewrites this README to describe the service, keeping [Scripts](#scripts).
 - Removes itself: the `bootstrap` script and `scripts/bootstrap.ts`.
 
