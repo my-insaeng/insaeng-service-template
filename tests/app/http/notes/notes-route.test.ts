@@ -1,7 +1,8 @@
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
-import { notesRoute } from "../../../../src/app/http/notes/notes-route.js";
-import { createHttpServer } from "../../../../src/app/http/http-server.js";
+import { HealthRoute } from "../../../../src/app/http/health/health-route.js";
+import { HonoHttpServer } from "../../../../src/app/http/http-server.js";
+import { NotesRoute } from "../../../../src/app/http/notes/notes-route.js";
 import type { Note } from "../../../../src/domain/notes/note-entity.js";
 import { CreateNoteUseCaseImpl } from "../../../../src/domain/notes/use-cases/create-note-use-case.js";
 import { GetNoteUseCaseImpl } from "../../../../src/domain/notes/use-cases/get-note-use-case.js";
@@ -29,10 +30,10 @@ function buildApp(...seed: Note[]) {
     get,
     remove: new RemoveNoteUseCaseImpl(repo, get),
   };
-  const app = createHttpServer({
+  const { app } = new HonoHttpServer({
     logger: pino({ level: "silent" }),
-    ready: () => true,
-    routes: [notesRoute({ notes })],
+    health: new HealthRoute(() => true),
+    routes: [new NotesRoute(notes)],
   });
   return { app, repo };
 }
@@ -215,6 +216,26 @@ describe("unexpected errors", () => {
 });
 
 describe("the OpenAPI document", () => {
+  it("lists every health and notes operation", async () => {
+    const { app } = buildApp();
+    const response = await app.request("/openapi.json");
+    const document = (await response.json()) as {
+      paths: Record<string, Record<string, unknown>>;
+    };
+    const operations = Object.entries(document.paths).flatMap(
+      ([path, methods]) =>
+        Object.keys(methods).map((method) => `${method.toUpperCase()} ${path}`),
+    );
+    expect(operations.sort()).toEqual([
+      "DELETE /notes/{id}",
+      "GET /healthz",
+      "GET /notes",
+      "GET /notes/{id}",
+      "GET /readyz",
+      "POST /notes",
+    ]);
+  });
+
   it("describes the notes routes and the caller header", async () => {
     const { app } = buildApp();
     const response = await app.request("/openapi.json");

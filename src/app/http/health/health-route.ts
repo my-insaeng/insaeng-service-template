@@ -1,5 +1,5 @@
-import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
-import { validationErrorHandler } from "../problem-error-handler.js";
+import { type OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import type { HttpRoute } from "../http-server.js";
 import { problemResponseSchema } from "../problem-schema.js";
 import { HealthStatusSchema, ReadyStatusSchema } from "./health-schema.js";
 
@@ -39,15 +39,17 @@ const readyzOperation = createRoute({
   },
 });
 
-export function healthRoute(ready: ReadinessCheck): OpenAPIHono {
-  const routes = new OpenAPIHono({ defaultHook: validationErrorHandler });
-  routes.openapi(healthzOperation, (c) =>
-    c.json({ status: "ok" as const }, 200),
-  );
-  routes.openapi(readyzOperation, async (c) =>
-    (await ready())
-      ? c.json({ status: "ready" as const }, 200)
-      : c.json({ status: "not_ready" as const }, 503),
-  );
-  return routes;
+export class HealthRoute implements HttpRoute {
+  constructor(private readonly ready: ReadinessCheck) {}
+
+  register(app: OpenAPIHono): void {
+    app.openapi(healthzOperation, (c) =>
+      c.json({ status: "ok" as const }, 200),
+    );
+    app.openapi(readyzOperation, async (c) =>
+      (await this.ready())
+        ? c.json({ status: "ready" as const }, 200)
+        : c.json({ status: "not_ready" as const }, 503),
+    );
+  }
 }

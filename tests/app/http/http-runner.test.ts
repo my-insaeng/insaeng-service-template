@@ -1,14 +1,19 @@
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
 import { NodeHttpRunner } from "../../../src/app/http/http-runner.js";
-import { createHttpServer } from "../../../src/app/http/http-server.js";
+import { HealthRoute } from "../../../src/app/http/health/health-route.js";
+import { HonoHttpServer } from "../../../src/app/http/http-server.js";
+
+function buildApp() {
+  return new HonoHttpServer({
+    logger: pino({ level: "silent" }),
+    health: new HealthRoute(() => true),
+  }).app;
+}
 
 describe("NodeHttpRunner", () => {
   it("listens on an ephemeral port and stops cleanly", async () => {
-    const app = createHttpServer({
-      logger: pino({ level: "silent" }),
-      ready: () => true,
-    });
+    const app = buildApp();
     const server = await new NodeHttpRunner(app, 0).start();
     expect(server.port).toBeGreaterThan(0);
 
@@ -24,10 +29,7 @@ describe("NodeHttpRunner", () => {
   });
 
   it("rejects when the port is taken", async () => {
-    const app = createHttpServer({
-      logger: pino({ level: "silent" }),
-      ready: () => true,
-    });
+    const app = buildApp();
     const first = await new NodeHttpRunner(app, 0).start();
     await expect(new NodeHttpRunner(app, first.port).start()).rejects.toThrow(
       /EADDRINUSE/,

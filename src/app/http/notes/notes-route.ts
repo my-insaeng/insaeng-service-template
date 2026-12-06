@@ -4,6 +4,7 @@ import type { CreateNoteUseCase } from "../../../domain/notes/use-cases/create-n
 import type { GetNoteUseCase } from "../../../domain/notes/use-cases/get-note-use-case.js";
 import type { ListNotesUseCase } from "../../../domain/notes/use-cases/list-notes-use-case.js";
 import type { RemoveNoteUseCase } from "../../../domain/notes/use-cases/remove-note-use-case.js";
+import type { HttpRoute } from "../http-server.js";
 import { callerMiddleware } from "../caller-middleware.js";
 import {
   CallerHeadersSchema,
@@ -25,10 +26,6 @@ export interface NotesUseCases {
   list: ListNotesUseCase;
   get: GetNoteUseCase;
   remove: RemoveNoteUseCase;
-}
-
-export interface NotesRouteDeps {
-  notes: NotesUseCases;
 }
 
 const unexpected = problemResponseSchema("Unexpected error");
@@ -118,36 +115,42 @@ const removeNoteOperation = createRoute({
   },
 });
 
-export function notesRoute({ notes }: NotesRouteDeps): OpenAPIHono {
-  const routes = new OpenAPIHono({ defaultHook: validationErrorHandler });
+export class NotesRoute implements HttpRoute {
+  constructor(private readonly notes: NotesUseCases) {}
 
-  routes.onError(notesErrorHandler);
+  register(app: OpenAPIHono): void {
+    const routes = new OpenAPIHono({ defaultHook: validationErrorHandler });
 
-  routes.openapi(createNoteOperation, async (c) => {
-    const note = await notes.create.execute({
-      ownerId: c.req.valid("header")["x-user-id"],
-      ...c.req.valid("json"),
+    routes.onError(notesErrorHandler);
+
+    routes.openapi(createNoteOperation, async (c) => {
+      const note = await this.notes.create.execute({
+        ownerId: c.req.valid("header")["x-user-id"],
+        ...c.req.valid("json"),
+      });
+      return c.json(toNoteResponse(note), 201);
     });
-    return c.json(toNoteResponse(note), 201);
-  });
 
-  routes.openapi(listNotesOperation, async (c) => {
-    const owned = await notes.list.execute(c.req.valid("header")["x-user-id"]);
-    return c.json({ notes: owned.map(toNoteResponse) }, 200);
-  });
-
-  routes.openapi(getNoteOperation, async (c) => {
-    const note = await notes.get.execute(c.req.valid("param").id);
-    return c.json(toNoteResponse(note), 200);
-  });
-
-  routes.openapi(removeNoteOperation, async (c) => {
-    await notes.remove.execute({
-      id: c.req.valid("param").id,
-      actorId: c.req.valid("header")["x-user-id"],
+    routes.openapi(listNotesOperation, async (c) => {
+      const owned = await this.notes.list.execute(
+        c.req.valid("header")["x-user-id"],
+      );
+      return c.json({ notes: owned.map(toNoteResponse) }, 200);
     });
-    return c.body(null, 204);
-  });
 
-  return routes;
+    routes.openapi(getNoteOperation, async (c) => {
+      const note = await this.notes.get.execute(c.req.valid("param").id);
+      return c.json(toNoteResponse(note), 200);
+    });
+
+    routes.openapi(removeNoteOperation, async (c) => {
+      await this.notes.remove.execute({
+        id: c.req.valid("param").id,
+        actorId: c.req.valid("header")["x-user-id"],
+      });
+      return c.body(null, 204);
+    });
+
+    app.route("/", routes);
+  }
 }
