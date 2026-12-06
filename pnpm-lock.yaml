@@ -191,6 +191,9 @@ importers:
       '@hono/zod-openapi':
         specifier: 1.6.3
         version: 1.6.3(hono@4.13.23)(zod@4.6.7)
+      '@insaeng/auth':
+        specifier: 0.6.0
+        version: 0.6.0(@hono/zod-openapi@1.6.3(hono@4.13.23)(zod@4.6.7))(hono@4.13.23)
       hono:
         specifier: 4.13.23
         version: 4.13.23
@@ -280,6 +283,9 @@ packages:
 
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
+
+  '@cedar-policy/cedar-wasm@4.15.0':
+    resolution: {integrity: sha512-j/5dIUzaEy9MsCOGiFewmeptRTmS3lrnZSYIZlPKw6123725oLHFkIaxVSNJXkmxLNcOT/uMLYQl94RYf4i2og==}
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -519,6 +525,18 @@ packages:
   '@humanwhocodes/retry@0.4.3':
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
+
+  '@insaeng/auth@0.6.0':
+    resolution: {integrity: sha512-EAq3tWLXMr3NIJUlJuoBktLL6NX+dkwjw7vsC/7FPtPQ15FNjTZDd1+YTlkZNpzz+pC/x4ortNbvjI/Qxurz4A==}
+    hasBin: true
+    peerDependencies:
+      '@hono/zod-openapi': ^1.6.3
+      hono: ^4.13.23
+    peerDependenciesMeta:
+      '@hono/zod-openapi':
+        optional: true
+      hono:
+        optional: true
 
   '@insaeng/eslint-config@0.6.0':
     resolution: {integrity: sha512-jmwv5xjlA4vCeq6Iyn9EO3XU9XQF+ln8DPuVFj3SI+P30XIfgfa1frzalbuyh2C9drDb7eJSYbc6seqYDMV0Nw==}
@@ -1480,6 +1498,9 @@ packages:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
+  jose@6.2.19:
+    resolution: {integrity: sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==}
+
   json-schema-traverse@0.4.1:
     resolution: {integrity: sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==}
 
@@ -2270,6 +2291,8 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
+  '@cedar-policy/cedar-wasm@4.15.0': {}
+
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
 
@@ -2429,6 +2452,14 @@ snapshots:
   '@humanwhocodes/module-importer@1.0.1': {}
 
   '@humanwhocodes/retry@0.4.3': {}
+
+  '@insaeng/auth@0.6.0(@hono/zod-openapi@1.6.3(hono@4.13.23)(zod@4.6.7))(hono@4.13.23)':
+    dependencies:
+      '@cedar-policy/cedar-wasm': 4.15.0
+      jose: 6.2.19
+    optionalDependencies:
+      '@hono/zod-openapi': 1.6.3(hono@4.13.23)(zod@4.6.7)
+      hono: 4.13.23
 
   '@insaeng/eslint-config@0.6.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
@@ -3341,6 +3372,8 @@ snapshots:
       '@pkgjs/parseargs': 0.11.0
 
   jiti@2.7.0: {}
+
+  jose@6.2.19: {}
 
   json-schema-traverse@0.4.1: {}
 

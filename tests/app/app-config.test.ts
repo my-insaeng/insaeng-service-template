@@ -3,6 +3,18 @@ import { ZodError } from "zod";
 import { EnvAppConfig } from "../../src/app/app-config.js";
 
 const databaseUrl = "postgres://app:secret@localhost:5432/app";
+const authIssuer = "https://auth.insaeng.test";
+const authAudience = "insaeng-service-template";
+const authJwksUrl = "https://auth.insaeng.test/.well-known/jwks.json";
+
+const requiredEnv = {
+  DATABASE_URL: databaseUrl,
+  AUTH_ISSUER: authIssuer,
+  AUTH_AUDIENCE: authAudience,
+  AUTH_JWKS_URL: authJwksUrl,
+};
+
+const authFields = { authIssuer, authAudience, authJwksUrl };
 
 function thrown(env: NodeJS.ProcessEnv): Error {
   try {
@@ -24,8 +36,8 @@ describe("EnvAppConfig", () => {
   it("returns every field from valid input", () => {
     expect(
       new EnvAppConfig({
+        ...requiredEnv,
         PORT: "8080",
-        DATABASE_URL: databaseUrl,
         LOG_LEVEL: "debug",
         NODE_ENV: "production",
       }),
@@ -34,36 +46,36 @@ describe("EnvAppConfig", () => {
       databaseUrl,
       logLevel: "debug",
       nodeEnv: "production",
+      ...authFields,
     });
   });
 
   it("applies defaults for the optional keys", () => {
-    expect(new EnvAppConfig({ DATABASE_URL: databaseUrl })).toEqual({
+    expect(new EnvAppConfig(requiredEnv)).toEqual({
       port: 3000,
       databaseUrl,
       logLevel: "info",
       nodeEnv: "development",
+      ...authFields,
     });
   });
 
   it("coerces PORT to an integer", () => {
     const config = new EnvAppConfig({
+      ...requiredEnv,
       PORT: "4000",
-      DATABASE_URL: databaseUrl,
     });
 
     expect(config.port).toBe(4000);
   });
 
   it.each(["abc", "3000.5", "-1", "65536"])("rejects PORT %s", (port) => {
-    expect(errorMessage({ PORT: port, DATABASE_URL: databaseUrl })).toMatch(
-      /^- PORT: /m,
-    );
+    expect(errorMessage({ ...requiredEnv, PORT: port })).toMatch(/^- PORT: /m);
   });
 
   it("ignores unrelated variables", () => {
     expect(
-      new EnvAppConfig({ DATABASE_URL: databaseUrl, HOME: "/root" }),
+      new EnvAppConfig({ ...requiredEnv, HOME: "/root" }),
     ).not.toHaveProperty("HOME");
   });
 
@@ -79,17 +91,35 @@ describe("EnvAppConfig", () => {
     expect(message).toMatch(/^- DATABASE_URL: /m);
     expect(message).toMatch(/^- LOG_LEVEL: /m);
     expect(message).toMatch(/^- NODE_ENV: /m);
+    expect(message).toMatch(/^- AUTH_ISSUER: /m);
+    expect(message).toMatch(/^- AUTH_AUDIENCE: /m);
+    expect(message).toMatch(/^- AUTH_JWKS_URL: /m);
   });
 
   it("rejects a DATABASE_URL that is not a URL", () => {
-    expect(errorMessage({ DATABASE_URL: "not a url" })).toMatch(
+    expect(errorMessage({ ...requiredEnv, DATABASE_URL: "not a url" })).toMatch(
       /^- DATABASE_URL: /m,
+    );
+  });
+
+  it.each(["AUTH_ISSUER", "AUTH_JWKS_URL"])(
+    "rejects an %s that is not a URL",
+    (key) => {
+      expect(errorMessage({ ...requiredEnv, [key]: "not a url" })).toMatch(
+        new RegExp(`^- ${key}: `, "m"),
+      );
+    },
+  );
+
+  it("rejects an empty AUTH_AUDIENCE", () => {
+    expect(errorMessage({ ...requiredEnv, AUTH_AUDIENCE: "" })).toMatch(
+      /^- AUTH_AUDIENCE: /m,
     );
   });
 
   it("rejects a LOG_LEVEL that pino does not know", () => {
     const message = errorMessage({
-      DATABASE_URL: databaseUrl,
+      ...requiredEnv,
       LOG_LEVEL: "verbose",
     });
 

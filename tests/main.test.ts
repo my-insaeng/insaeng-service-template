@@ -15,6 +15,9 @@ describe("main", () => {
 
     const service = await main({
       DATABASE_URL: databaseUrl,
+      AUTH_ISSUER: "https://auth.insaeng.test",
+      AUTH_AUDIENCE: "insaeng-service-template",
+      AUTH_JWKS_URL: "https://auth.insaeng.test/.well-known/jwks.json",
       PORT: "0",
       LOG_LEVEL: "silent",
     });

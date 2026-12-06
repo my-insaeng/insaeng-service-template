@@ -16,6 +16,8 @@
     "test": "vitest run",
     "db:diff": "tsx scripts/db-diff.ts",
     "db:check": "tsx scripts/db-check.ts",
+    "authz:types": "insaeng-auth types",
+    "authz:check": "insaeng-auth types --check",
     "bootstrap": "tsx scripts/bootstrap.ts"
   },
   "prettier": "@insaeng/prettier-config",
@@ -37,6 +39,7 @@
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@hono/zod-openapi": "1.6.3",
+    "@insaeng/auth": "0.6.0",
     "hono": "4.13.23",
     "node-pg-migrate": "9.0.1",
     "pg": "8.23.1",
