@@ -29,6 +29,7 @@ export interface NotesUseCases {
 }
 
 const unexpected = problemResponseSchema("Unexpected error");
+const forbidden = problemResponseSchema("The policies deny the caller");
 
 function toNoteResponse(note: Note): NoteResponse {
   return {
@@ -59,6 +60,7 @@ const createNoteOperation = createRoute({
     },
     400: problemResponseSchema("Invalid note"),
     401: unauthenticatedResponseSchema,
+    403: forbidden,
     500: unexpected,
   },
 });
@@ -75,6 +77,7 @@ const listNotesOperation = createRoute({
       content: { "application/json": { schema: NoteListSchema } },
     },
     401: unauthenticatedResponseSchema,
+    403: forbidden,
     500: unexpected,
   },
 });
@@ -125,14 +128,16 @@ export class NotesRoute implements HttpRoute {
 
     routes.openapi(createNoteOperation, async (c) => {
       const note = await this.notes.create.execute({
-        ownerId: c.get("principal").id,
+        caller: c.get("principal"),
         ...c.req.valid("json"),
       });
       return c.json(toNoteResponse(note), 201);
     });
 
     routes.openapi(listNotesOperation, async (c) => {
-      const owned = await this.notes.list.execute(c.get("principal").id);
+      const owned = await this.notes.list.execute({
+        caller: c.get("principal"),
+      });
       return c.json({ notes: owned.map(toNoteResponse) }, 200);
     });
 

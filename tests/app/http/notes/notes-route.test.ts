@@ -23,14 +23,17 @@ const auth = createAuth({
   audience: issuer.audience,
   authzDir,
 });
+const rolesByUser: Record<string, string[]> = {
+  alice: ["editor"],
+  bob: ["editor"],
+  victor: ["viewer"],
+  nadia: [],
+};
 const tokens = new Map(
   await Promise.all(
-    ["alice", "bob"].map(
-      async (user) =>
-        [
-          user,
-          await issuer.signAccessToken({ sub: user, roles: ["editor"] }),
-        ] as const,
+    Object.entries(rolesByUser).map(
+      async ([user, roles]) =>
+        [user, await issuer.signAccessToken({ sub: user, roles })] as const,
     ),
   ),
 );
@@ -47,8 +50,8 @@ function buildApp(...seed: Note[]) {
   };
   const get = new GetNoteUseCaseImpl(repo);
   const notes = {
-    create: new CreateNoteUseCaseImpl(repo, clock, ids),
-    list: new ListNotesUseCaseImpl(repo),
+    create: new CreateNoteUseCaseImpl(repo, clock, ids, auth.assertCan),
+    list: new ListNotesUseCaseImpl(repo, auth.assertCan),
     get,
     remove: new RemoveNoteUseCaseImpl(repo, get),
   };
@@ -112,6 +115,17 @@ describe("POST /notes", () => {
     expect(repo.notes.size).toBe(0);
   });
 
+  it("answers a viewer with a 403 problem and stores nothing", async () => {
+    const { app, repo } = buildApp();
+    const response = await app.request(
+      "/notes",
+      as("victor", jsonBody({ title: "Groceries", body: "" })),
+    );
+    const body = await expectProblem(response, 403);
+    expect(body.detail).toBe("The caller may not notes:create");
+    expect(repo.notes.size).toBe(0);
+  });
+
   it("answers a malformed body with a 400 problem", async () => {
     const { app } = buildApp();
     const response = await app.request(
@@ -136,6 +150,18 @@ describe("GET /notes", () => {
     };
     expect(body.notes.map((note) => note.id)).toEqual(["a-new", "a-old"]);
     expect(body.notes[0]?.createdAt).toBe("2026-02-01T00:00:00.000Z");
+  });
+
+  it("lets a viewer list their notes", async () => {
+    const { app } = buildApp(aNote({ ownerId: "victor" }));
+    const response = await app.request("/notes", as("victor"));
+    expect(response.status).toBe(200);
+  });
+
+  it("answers a caller without a role with a 403 problem", async () => {
+    const { app } = buildApp();
+    const response = await app.request("/notes", as("nadia"));
+    await expectProblem(response, 403);
   });
 
   it("answers with an empty list when the caller has no notes", async () => {
@@ -292,10 +318,10 @@ describe("the OpenAPI document", () => {
       delete: document.paths["/notes/{id}"]?.delete,
     };
     expect(Object.keys(operations.post?.responses ?? {})).toEqual(
-      expect.arrayContaining(["201", "400", "401"]),
+      expect.arrayContaining(["201", "400", "401", "403"]),
     );
     expect(Object.keys(operations.list?.responses ?? {})).toEqual(
-      expect.arrayContaining(["200", "401"]),
+      expect.arrayContaining(["200", "401", "403"]),
     );
     expect(Object.keys(operations.get?.responses ?? {})).toEqual(
       expect.arrayContaining(["200", "401", "404"]),
