@@ -3,8 +3,10 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import pino from "pino";
 import type { Logger } from "pino";
 import type { AppConfig } from "./app/app-config.js";
-import { notesRoute } from "./app/http/notes/notes-route.js";
-import { createHttpServer } from "./app/http/http-server.js";
+import { HealthRoute } from "./app/http/health/health-route.js";
+import { HonoHttpServer } from "./app/http/http-server.js";
+import type { HttpServer } from "./app/http/http-server.js";
+import { NotesRoute } from "./app/http/notes/notes-route.js";
 import { PostgresNotesRepo } from "./data/notes/notes-repo.js";
 import { PostgresDbSource } from "./data/sources/db/db-source.js";
 import { CreateNoteUseCaseImpl } from "./domain/notes/use-cases/create-note-use-case.js";
@@ -35,11 +37,11 @@ export function createDependencies(config: AppConfig): Dependencies {
   const remove = new RemoveNoteUseCaseImpl(notesRepo, get);
 
   // App
-  const app = createHttpServer({
+  const server: HttpServer = new HonoHttpServer({
     logger,
-    ready: () => db.ping(),
-    routes: [notesRoute({ notes: { create, list, get, remove } })],
+    health: new HealthRoute(() => db.ping()),
+    routes: [new NotesRoute({ create, list, get, remove })],
   });
 
-  return { logger, app, close: () => db.close() };
+  return { logger, app: server.app, close: () => db.close() };
 }

@@ -1,9 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { Writable } from "node:stream";
-import { createRoute, z } from "@hono/zod-openapi";
+import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
-import { createHttpServer } from "../../../src/app/http/http-server.js";
+import { HealthRoute } from "../../../src/app/http/health/health-route.js";
+import {
+  HonoHttpServer,
+  type HttpRoute,
+} from "../../../src/app/http/http-server.js";
 
 const packageJson = JSON.parse(
   await readFile(new URL("../../../package.json", import.meta.url), "utf8"),
@@ -30,14 +34,61 @@ function testLogger() {
   return { logger: pino({ level: "info" }, stream), lines };
 }
 
-function buildApp(ready: () => boolean | Promise<boolean> = () => true) {
+class TeapotRoute implements HttpRoute {
+  register(app: OpenAPIHono): void {
+    const routes = new OpenAPIHono();
+    routes.onError((_error, c) => c.json({ handledBy: "teapot" }, 418));
+    routes.openapi(
+      createRoute({
+        method: "get",
+        path: "/teapot",
+        responses: { 200: { description: "Never answered" } },
+      }),
+      () => {
+        throw new Error("short and stout");
+      },
+    );
+    app.route("/", routes);
+  }
+}
+
+function buildApp(
+  ready: () => boolean | Promise<boolean> = () => true,
+  routes: readonly HttpRoute[] = [],
+) {
   const { logger, lines } = testLogger();
-  return { app: createHttpServer({ logger, ready }), lines };
+  const server = new HonoHttpServer({
+    logger,
+    health: new HealthRoute(ready),
+    routes,
+  });
+  return { app: server.app, lines };
 }
 
 const problemContentType = "application/problem+json";
 
-describe("createHttpServer", () => {
+describe("HonoHttpServer", () => {
+  it("lists every health and feature operation in the OpenAPI document", async () => {
+    const { app } = buildApp(() => true, [new TeapotRoute()]);
+    const response = await app.request("/openapi.json");
+    const document = (await response.json()) as {
+      paths: Record<string, Record<string, unknown>>;
+    };
+    expect(document.paths).toEqual({
+      "/healthz": { get: expect.anything() as unknown },
+      "/readyz": { get: expect.anything() as unknown },
+      "/teapot": { get: expect.anything() as unknown },
+    });
+  });
+
+  it("lets a feature route answer its errors with its own handler", async () => {
+    const { app, lines } = buildApp(() => true, [new TeapotRoute()]);
+    const response = await app.request("/teapot");
+    expect(response.status).toBe(418);
+    expect(await response.json()).toEqual({ handledBy: "teapot" });
+    expect(lines.some((line) => line.msg === "unhandled error")).toBe(false);
+  });
+
   it("answers /healthz with 200", async () => {
     const { app } = buildApp();
     const response = await app.request("/healthz");

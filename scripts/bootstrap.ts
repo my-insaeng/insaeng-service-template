@@ -29,7 +29,7 @@ const notesPaths = [
 
 const notesWiringLines = [
   'import { randomUUID } from "node:crypto";',
-  'import { notesRoute } from "./app/http/notes/notes-route.js";',
+  'import { NotesRoute } from "./app/http/notes/notes-route.js";',
   'import { PostgresNotesRepo } from "./data/notes/notes-repo.js";',
   'import { CreateNoteUseCaseImpl } from "./domain/notes/use-cases/create-note-use-case.js";',
   'import { GetNoteUseCaseImpl } from "./domain/notes/use-cases/get-note-use-case.js";',
@@ -42,7 +42,7 @@ const notesWiringLines = [
   "const list = new ListNotesUseCaseImpl(notesRepo);",
   "const get = new GetNoteUseCaseImpl(notesRepo);",
   "const remove = new RemoveNoteUseCaseImpl(notesRepo, get);",
-  "routes: [notesRoute({ notes: { create, list, get, remove } })],",
+  "routes: [new NotesRoute({ create, list, get, remove })],",
 ] as const;
 
 const notesSchemaInclude = "\\i notes.sql";
