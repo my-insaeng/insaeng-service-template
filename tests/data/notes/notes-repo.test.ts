@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { afterAll } from "vitest";
-import { createNotesRepo } from "../../../src/data/notes/notes-repo.js";
-import { createDbSource } from "../../../src/data/sources/db/db-source.js";
+import { z } from "zod";
+import { PostgresNotesRepo } from "../../../src/data/notes/notes-repo.js";
+import { PostgresDbSource } from "../../../src/data/sources/db/db-source.js";
 import { runMigrationSource } from "../../../src/data/sources/db/migration-source.js";
 import { describeNotesRepoContract } from "../../support/notes/notes-repo-contract.js";
 import { freshDatabase } from "../../support/fresh-database.js";
@@ -23,10 +24,10 @@ await runMigrationSource({
   logger: silentLogger,
 });
 
-const pool = createDbSource(databaseUrl);
-afterAll(() => pool.end());
+const db = new PostgresDbSource({ databaseUrl, logger: silentLogger });
+afterAll(() => db.close());
 
 describeNotesRepoContract("Postgres", async () => {
-  await pool.query("TRUNCATE notes");
-  return createNotesRepo(pool);
+  await db.query("TRUNCATE notes", [], z.never());
+  return new PostgresNotesRepo(db);
 });

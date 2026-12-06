@@ -1,8 +1,7 @@
-import type pg from "pg";
 import { z } from "zod";
 import type { Note } from "../../domain/notes/note-entity.js";
 import type { NotesRepo } from "../../domain/notes/notes-repo.js";
-import { queryDbSource } from "../sources/db/db-source.js";
+import type { DbSource } from "../sources/db/db-source.js";
 
 const noteRow = z.object({
   id: z.string(),
@@ -26,50 +25,42 @@ function toNote(row: NoteRow): Note {
   };
 }
 
-export function createNotesRepo(pool: pg.Pool): NotesRepo {
-  return {
-    async insert(note) {
-      await queryDbSource(
-        pool,
-        `INSERT INTO notes (id, owner_id, title, body, created_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [note.id, note.ownerId, note.title, note.body, note.createdAt],
-        noRows,
-      );
-    },
+export class PostgresNotesRepo implements NotesRepo {
+  constructor(private readonly db: DbSource) {}
 
-    async listByOwner(ownerId) {
-      const rows = await queryDbSource(
-        pool,
-        `SELECT id, owner_id, title, body, created_at
-         FROM notes
-         WHERE owner_id = $1
-         ORDER BY created_at DESC, id DESC`,
-        [ownerId],
-        noteRow,
-      );
-      return rows.map(toNote);
-    },
+  async insert(note: Note): Promise<void> {
+    await this.db.query(
+      `INSERT INTO notes (id, owner_id, title, body, created_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [note.id, note.ownerId, note.title, note.body, note.createdAt],
+      noRows,
+    );
+  }
 
-    async getById(id) {
-      const [row] = await queryDbSource(
-        pool,
-        `SELECT id, owner_id, title, body, created_at
-         FROM notes
-         WHERE id = $1`,
-        [id],
-        noteRow,
-      );
-      return row === undefined ? undefined : toNote(row);
-    },
+  async listByOwner(ownerId: string): Promise<Note[]> {
+    const rows = await this.db.query(
+      `SELECT id, owner_id, title, body, created_at
+       FROM notes
+       WHERE owner_id = $1
+       ORDER BY created_at DESC, id DESC`,
+      [ownerId],
+      noteRow,
+    );
+    return rows.map(toNote);
+  }
 
-    async delete(id) {
-      await queryDbSource(
-        pool,
-        "DELETE FROM notes WHERE id = $1",
-        [id],
-        noRows,
-      );
-    },
-  };
+  async getById(id: string): Promise<Note | undefined> {
+    const [row] = await this.db.query(
+      `SELECT id, owner_id, title, body, created_at
+       FROM notes
+       WHERE id = $1`,
+      [id],
+      noteRow,
+    );
+    return row === undefined ? undefined : toNote(row);
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.db.query("DELETE FROM notes WHERE id = $1", [id], noRows);
+  }
 }
