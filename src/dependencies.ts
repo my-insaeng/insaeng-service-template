@@ -7,9 +7,9 @@ import { notesRoute } from "./app/http/notes/notes-route.js";
 import { createHttpServer } from "./app/http/http-server.js";
 import { PostgresNotesRepo } from "./data/notes/notes-repo.js";
 import { PostgresDbSource } from "./data/sources/db/db-source.js";
-import { createNoteUseCase } from "./domain/notes/use-cases/create-note-use-case.js";
+import { CreateNoteUseCaseImpl } from "./domain/notes/use-cases/create-note-use-case.js";
 import { GetNoteUseCaseImpl } from "./domain/notes/use-cases/get-note-use-case.js";
-import { listNotesUseCase } from "./domain/notes/use-cases/list-notes-use-case.js";
+import { ListNotesUseCaseImpl } from "./domain/notes/use-cases/list-notes-use-case.js";
 import { RemoveNoteUseCaseImpl } from "./domain/notes/use-cases/remove-note-use-case.js";
 
 export interface Dependencies {
@@ -29,8 +29,8 @@ export function createDependencies(config: AppConfig): Dependencies {
   const notesRepo = new PostgresNotesRepo(db);
 
   // Domain
-  const create = createNoteUseCase.bind(null, { repo: notesRepo, clock, ids });
-  const list = listNotesUseCase.bind(null, { repo: notesRepo });
+  const create = new CreateNoteUseCaseImpl(notesRepo, clock, ids);
+  const list = new ListNotesUseCaseImpl(notesRepo);
   const get = new GetNoteUseCaseImpl(notesRepo);
   const remove = new RemoveNoteUseCaseImpl(notesRepo, get);
 

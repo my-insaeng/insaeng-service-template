@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { listNotesUseCase } from "../../../../src/domain/notes/use-cases/list-notes-use-case.js";
+import { ListNotesUseCaseImpl } from "../../../../src/domain/notes/use-cases/list-notes-use-case.js";
 import { aNote, FakeNotesRepo } from "../../../support/notes/fake-repo.js";
 
-describe("listNotesUseCase", () => {
+describe("ListNotesUseCaseImpl", () => {
   it("returns only the owner's notes, newest first", async () => {
     const older = aNote({
       id: "note-1",
@@ -15,15 +15,16 @@ describe("listNotesUseCase", () => {
     });
     const repo = new FakeNotesRepo(older, theirs, newer);
 
-    await expect(listNotesUseCase({ repo }, "alice")).resolves.toEqual([
-      newer,
-      older,
-    ]);
+    await expect(
+      new ListNotesUseCaseImpl(repo).execute("alice"),
+    ).resolves.toEqual([newer, older]);
   });
 
   it("returns an empty list for an owner with no notes", async () => {
     const repo = new FakeNotesRepo(aNote());
 
-    await expect(listNotesUseCase({ repo }, "nobody")).resolves.toEqual([]);
+    await expect(
+      new ListNotesUseCaseImpl(repo).execute("nobody"),
+    ).resolves.toEqual([]);
   });
 });

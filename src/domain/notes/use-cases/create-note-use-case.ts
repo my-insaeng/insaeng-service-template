@@ -9,29 +9,32 @@ export interface IdGenerator {
   next(): string;
 }
 
-export interface CreateNoteDeps {
-  repo: NotesRepo;
-  clock: Clock;
-  ids: IdGenerator;
-}
-
 export interface CreateNoteInput {
   ownerId: string;
   title: string;
   body: string;
 }
 
-export async function createNoteUseCase(
-  { repo, clock, ids }: CreateNoteDeps,
-  { ownerId, title, body }: CreateNoteInput,
-): Promise<Note> {
-  const note: Note = {
-    id: ids.next(),
-    ownerId,
-    title: normalizeTitle(title),
-    body,
-    createdAt: clock.now(),
-  };
-  await repo.insert(note);
-  return note;
+export interface CreateNoteUseCase {
+  execute(input: CreateNoteInput): Promise<Note>;
+}
+
+export class CreateNoteUseCaseImpl implements CreateNoteUseCase {
+  constructor(
+    private readonly repo: NotesRepo,
+    private readonly clock: Clock,
+    private readonly ids: IdGenerator,
+  ) {}
+
+  async execute({ ownerId, title, body }: CreateNoteInput): Promise<Note> {
+    const note: Note = {
+      id: this.ids.next(),
+      ownerId,
+      title: normalizeTitle(title),
+      body,
+      createdAt: this.clock.now(),
+    };
+    await this.repo.insert(note);
+    return note;
+  }
 }
