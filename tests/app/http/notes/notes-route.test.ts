@@ -4,9 +4,9 @@ import { notesRoute } from "../../../../src/app/http/notes/notes-route.js";
 import { createHttpServer } from "../../../../src/app/http/http-server.js";
 import type { Note } from "../../../../src/domain/notes/note-entity.js";
 import { createNoteUseCase } from "../../../../src/domain/notes/use-cases/create-note-use-case.js";
-import { getNoteUseCase } from "../../../../src/domain/notes/use-cases/get-note-use-case.js";
+import { GetNoteUseCaseImpl } from "../../../../src/domain/notes/use-cases/get-note-use-case.js";
 import { listNotesUseCase } from "../../../../src/domain/notes/use-cases/list-notes-use-case.js";
-import { removeNoteUseCase } from "../../../../src/domain/notes/use-cases/remove-note-use-case.js";
+import { RemoveNoteUseCaseImpl } from "../../../../src/domain/notes/use-cases/remove-note-use-case.js";
 import { FakeNotesRepo, aNote } from "../../../support/notes/fake-repo.js";
 
 const problemContentType = "application/problem+json";
@@ -22,11 +22,12 @@ function buildApp(...seed: Note[]) {
       return `generated-${String(counter)}`;
     },
   };
+  const get = new GetNoteUseCaseImpl(repo);
   const notes = {
     create: createNoteUseCase.bind(null, { repo, clock, ids }),
     list: listNotesUseCase.bind(null, { repo }),
-    get: getNoteUseCase.bind(null, { repo }),
-    remove: removeNoteUseCase.bind(null, { repo }),
+    get,
+    remove: new RemoveNoteUseCaseImpl(repo, get),
   };
   const app = createHttpServer({
     logger: pino({ level: "silent" }),

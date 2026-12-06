@@ -1,7 +1,8 @@
 import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
 import type { Note } from "../../../domain/notes/note-entity.js";
 import type { CreateNoteInput } from "../../../domain/notes/use-cases/create-note-use-case.js";
-import type { RemoveNoteInput } from "../../../domain/notes/use-cases/remove-note-use-case.js";
+import type { GetNoteUseCase } from "../../../domain/notes/use-cases/get-note-use-case.js";
+import type { RemoveNoteUseCase } from "../../../domain/notes/use-cases/remove-note-use-case.js";
 import { callerMiddleware } from "../caller-middleware.js";
 import {
   CallerHeadersSchema,
@@ -21,8 +22,8 @@ import {
 export interface NotesUseCases {
   create(input: CreateNoteInput): Promise<Note>;
   list(ownerId: string): Promise<Note[]>;
-  get(id: string): Promise<Note>;
-  remove(input: RemoveNoteInput): Promise<void>;
+  get: GetNoteUseCase;
+  remove: RemoveNoteUseCase;
 }
 
 export interface NotesRouteDeps {
@@ -135,12 +136,12 @@ export function notesRoute({ notes }: NotesRouteDeps): OpenAPIHono {
   });
 
   routes.openapi(getNoteOperation, async (c) => {
-    const note = await notes.get(c.req.valid("param").id);
+    const note = await notes.get.execute(c.req.valid("param").id);
     return c.json(toNoteResponse(note), 200);
   });
 
   routes.openapi(removeNoteOperation, async (c) => {
-    await notes.remove({
+    await notes.remove.execute({
       id: c.req.valid("param").id,
       actorId: c.req.valid("header")["x-user-id"],
     });
