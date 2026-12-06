@@ -1,4 +1,11 @@
-import { normalizeTitle, type Note } from "../note-entity.js";
+import type { AssertCanUseCase, Principal } from "@insaeng/auth/domain";
+import type { Action } from "../../authz/authz-entity.js";
+import {
+  normalizeTitle,
+  noteResource,
+  type Note,
+  type NoteResource,
+} from "../note-entity.js";
 import type { NotesRepo } from "../notes-repo.js";
 
 export interface Clock {
@@ -10,7 +17,7 @@ export interface IdGenerator {
 }
 
 export interface CreateNoteInput {
-  ownerId: string;
+  caller: Principal;
   title: string;
   body: string;
 }
@@ -24,12 +31,18 @@ export class CreateNoteUseCaseImpl implements CreateNoteUseCase {
     private readonly repo: NotesRepo,
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
+    private readonly assertCan: AssertCanUseCase<Action, NoteResource>,
   ) {}
 
-  async execute({ ownerId, title, body }: CreateNoteInput): Promise<Note> {
+  async execute({ caller, title, body }: CreateNoteInput): Promise<Note> {
+    await this.assertCan.execute({
+      principal: caller,
+      action: "notes:create",
+      resource: noteResource(caller.id),
+    });
     const note: Note = {
       id: this.ids.next(),
-      ownerId,
+      ownerId: caller.id,
       title: normalizeTitle(title),
       body,
       createdAt: this.clock.now(),

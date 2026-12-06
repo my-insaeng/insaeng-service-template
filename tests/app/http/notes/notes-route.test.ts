@@ -23,14 +23,17 @@ const auth = createAuth({
   audience: issuer.audience,
   authzDir,
 });
+const rolesByUser: Record<string, string[]> = {
+  alice: ["editor"],
+  bob: ["editor"],
+  victor: ["viewer"],
+  nadia: [],
+};
 const tokens = new Map(
   await Promise.all(
-    ["alice", "bob"].map(
-      async (user) =>
-        [
-          user,
-          await issuer.signAccessToken({ sub: user, roles: ["editor"] }),
-        ] as const,
+    Object.entries(rolesByUser).map(
+      async ([user, roles]) =>
+        [user, await issuer.signAccessToken({ sub: user, roles })] as const,
     ),
   ),
 );
@@ -45,12 +48,13 @@ function buildApp(...seed: Note[]) {
       return `generated-${String(counter)}`;
     },
   };
-  const get = new GetNoteUseCaseImpl(repo);
+  const { assertCan } = auth;
+  const get = new GetNoteUseCaseImpl(repo, assertCan);
   const notes = {
-    create: new CreateNoteUseCaseImpl(repo, clock, ids),
-    list: new ListNotesUseCaseImpl(repo),
+    create: new CreateNoteUseCaseImpl(repo, clock, ids, assertCan),
+    list: new ListNotesUseCaseImpl(repo, assertCan),
     get,
-    remove: new RemoveNoteUseCaseImpl(repo, get),
+    remove: new RemoveNoteUseCaseImpl(repo, get, assertCan),
   };
   const { app } = new HonoHttpServer({
     logger: pino({ level: "silent" }),
@@ -112,6 +116,17 @@ describe("POST /notes", () => {
     expect(repo.notes.size).toBe(0);
   });
 
+  it("answers a viewer with a 403 problem and stores nothing", async () => {
+    const { app, repo } = buildApp();
+    const response = await app.request(
+      "/notes",
+      as("victor", jsonBody({ title: "Groceries", body: "" })),
+    );
+    const body = await expectProblem(response, 403);
+    expect(body.detail).toBe("The caller may not notes:create");
+    expect(repo.notes.size).toBe(0);
+  });
+
   it("answers a malformed body with a 400 problem", async () => {
     const { app } = buildApp();
     const response = await app.request(
@@ -138,6 +153,18 @@ describe("GET /notes", () => {
     expect(body.notes[0]?.createdAt).toBe("2026-02-01T00:00:00.000Z");
   });
 
+  it("lets a viewer list their notes", async () => {
+    const { app } = buildApp(aNote({ ownerId: "victor" }));
+    const response = await app.request("/notes", as("victor"));
+    expect(response.status).toBe(200);
+  });
+
+  it("answers a caller without a role with a 403 problem", async () => {
+    const { app } = buildApp();
+    const response = await app.request("/notes", as("nadia"));
+    await expectProblem(response, 403);
+  });
+
   it("answers with an empty list when the caller has no notes", async () => {
     const { app } = buildApp(aNote({ ownerId: "bob" }));
     const response = await app.request("/notes", as("alice"));
@@ -157,6 +184,18 @@ describe("GET /notes/{id}", () => {
       body: "milk, eggs",
       createdAt: "2026-01-01T00:00:00.000Z",
     });
+  });
+
+  it("lets a viewer read another user's note", async () => {
+    const { app } = buildApp(aNote({ id: "note-1" }));
+    const response = await app.request("/notes/note-1", as("victor"));
+    expect(response.status).toBe(200);
+  });
+
+  it("answers a caller without a role with a 403 problem", async () => {
+    const { app } = buildApp(aNote({ id: "note-1" }));
+    const response = await app.request("/notes/note-1", as("nadia"));
+    await expectProblem(response, 403);
   });
 
   it("answers a missing note with a 404 problem", async () => {
@@ -185,7 +224,8 @@ describe("DELETE /notes/{id}", () => {
       "/notes/note-1",
       as("bob", { method: "DELETE" }),
     );
-    await expectProblem(response, 403);
+    const body = await expectProblem(response, 403);
+    expect(body.detail).toBe("The caller may not notes:delete");
     expect(repo.notes.has("note-1")).toBe(true);
   });
 
@@ -292,13 +332,13 @@ describe("the OpenAPI document", () => {
       delete: document.paths["/notes/{id}"]?.delete,
     };
     expect(Object.keys(operations.post?.responses ?? {})).toEqual(
-      expect.arrayContaining(["201", "400", "401"]),
+      expect.arrayContaining(["201", "400", "401", "403"]),
     );
     expect(Object.keys(operations.list?.responses ?? {})).toEqual(
-      expect.arrayContaining(["200", "401"]),
+      expect.arrayContaining(["200", "401", "403"]),
     );
     expect(Object.keys(operations.get?.responses ?? {})).toEqual(
-      expect.arrayContaining(["200", "401", "404"]),
+      expect.arrayContaining(["200", "401", "403", "404"]),
     );
     expect(Object.keys(operations.delete?.responses ?? {})).toEqual(
       expect.arrayContaining(["204", "401", "403", "404"]),

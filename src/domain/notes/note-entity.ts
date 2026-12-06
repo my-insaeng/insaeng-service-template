@@ -1,3 +1,5 @@
+import type { Note as NoteAttributes } from "../authz/authz-entity.js";
+
 export interface Note {
   readonly id: string;
   readonly ownerId: string;
@@ -5,6 +7,11 @@ export interface Note {
   readonly body: string;
   readonly createdAt: Date;
 }
+
+export type NoteResource = { type: "Note"; id?: string } & Pick<
+  NoteAttributes,
+  keyof NoteAttributes
+>;
 
 export const TITLE_MIN_LENGTH = 1;
 export const TITLE_MAX_LENGTH = 200;
@@ -14,17 +21,6 @@ export class NotFound extends Error {
 
   constructor(readonly noteId: string) {
     super(`Note ${noteId} not found`);
-  }
-}
-
-export class Forbidden extends Error {
-  override readonly name = "Forbidden";
-
-  constructor(
-    readonly noteId: string,
-    readonly actorId: string,
-  ) {
-    super(`User ${actorId} may not change note ${noteId}`);
   }
 }
 
@@ -49,4 +45,11 @@ export function normalizeTitle(title: string): string {
     );
   }
   return trimmed;
+}
+
+export function noteResource(ownerId: string, id?: string): NoteResource {
+  const owner = { type: "User" as const, id: ownerId };
+  return id === undefined
+    ? { type: "Note", owner }
+    : { type: "Note", id, owner };
 }

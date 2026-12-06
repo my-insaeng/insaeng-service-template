@@ -29,6 +29,7 @@ export interface NotesUseCases {
 }
 
 const unexpected = problemResponseSchema("Unexpected error");
+const forbidden = problemResponseSchema("The policies deny the caller");
 
 function toNoteResponse(note: Note): NoteResponse {
   return {
@@ -59,6 +60,7 @@ const createNoteOperation = createRoute({
     },
     400: problemResponseSchema("Invalid note"),
     401: unauthenticatedResponseSchema,
+    403: forbidden,
     500: unexpected,
   },
 });
@@ -75,6 +77,7 @@ const listNotesOperation = createRoute({
       content: { "application/json": { schema: NoteListSchema } },
     },
     401: unauthenticatedResponseSchema,
+    403: forbidden,
     500: unexpected,
   },
 });
@@ -92,6 +95,7 @@ const getNoteOperation = createRoute({
       content: { "application/json": { schema: NoteSchema } },
     },
     401: unauthenticatedResponseSchema,
+    403: forbidden,
     404: problemResponseSchema("Note not found"),
     500: unexpected,
   },
@@ -107,7 +111,7 @@ const removeNoteOperation = createRoute({
   responses: {
     204: { description: "The note was deleted" },
     401: unauthenticatedResponseSchema,
-    403: problemResponseSchema("The caller does not own the note"),
+    403: forbidden,
     404: problemResponseSchema("Note not found"),
     500: unexpected,
   },
@@ -125,26 +129,31 @@ export class NotesRoute implements HttpRoute {
 
     routes.openapi(createNoteOperation, async (c) => {
       const note = await this.notes.create.execute({
-        ownerId: c.get("principal").id,
+        caller: c.get("principal"),
         ...c.req.valid("json"),
       });
       return c.json(toNoteResponse(note), 201);
     });
 
     routes.openapi(listNotesOperation, async (c) => {
-      const owned = await this.notes.list.execute(c.get("principal").id);
+      const owned = await this.notes.list.execute({
+        caller: c.get("principal"),
+      });
       return c.json({ notes: owned.map(toNoteResponse) }, 200);
     });
 
     routes.openapi(getNoteOperation, async (c) => {
-      const note = await this.notes.get.execute(c.req.valid("param").id);
+      const note = await this.notes.get.execute({
+        id: c.req.valid("param").id,
+        caller: c.get("principal"),
+      });
       return c.json(toNoteResponse(note), 200);
     });
 
     routes.openapi(removeNoteOperation, async (c) => {
       await this.notes.remove.execute({
         id: c.req.valid("param").id,
-        actorId: c.get("principal").id,
+        caller: c.get("principal"),
       });
       return c.body(null, 204);
     });
