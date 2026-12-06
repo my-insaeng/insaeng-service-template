@@ -1,13 +1,14 @@
 import type { Note } from "../note-entity.js";
 import type { NotesRepo } from "../notes-repo.js";
 
-export interface ListNotesDeps {
-  repo: NotesRepo;
+export interface ListNotesUseCase {
+  execute(ownerId: string): Promise<Note[]>;
 }
 
-export function listNotesUseCase(
-  { repo }: ListNotesDeps,
-  ownerId: string,
-): Promise<Note[]> {
-  return repo.listByOwner(ownerId);
+export class ListNotesUseCaseImpl implements ListNotesUseCase {
+  constructor(private readonly repo: NotesRepo) {}
+
+  execute(ownerId: string): Promise<Note[]> {
+    return this.repo.listByOwner(ownerId);
+  }
 }

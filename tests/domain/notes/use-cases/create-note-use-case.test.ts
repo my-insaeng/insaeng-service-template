@@ -4,20 +4,19 @@ import {
   TITLE_MAX_LENGTH,
 } from "../../../../src/domain/notes/note-entity.js";
 import {
-  createNoteUseCase,
-  type CreateNoteDeps,
+  CreateNoteUseCaseImpl,
   type CreateNoteInput,
 } from "../../../../src/domain/notes/use-cases/create-note-use-case.js";
 import { FakeNotesRepo } from "../../../support/notes/fake-repo.js";
 
 const now = new Date("2026-01-01T00:00:00.000Z");
 
-describe("createNoteUseCase", () => {
+describe("CreateNoteUseCaseImpl", () => {
   let repo: FakeNotesRepo;
-  let deps: CreateNoteDeps;
+  let createNote: CreateNoteUseCaseImpl;
 
   function create(input: Partial<CreateNoteInput> = {}) {
-    return createNoteUseCase(deps, {
+    return createNote.execute({
       ownerId: "alice",
       title: "Groceries",
       body: "milk, eggs",
@@ -27,11 +26,11 @@ describe("createNoteUseCase", () => {
 
   beforeEach(() => {
     repo = new FakeNotesRepo();
-    deps = {
+    createNote = new CreateNoteUseCaseImpl(
       repo,
-      clock: { now: () => now },
-      ids: { next: () => "note-1" },
-    };
+      { now: () => now },
+      { next: () => "note-1" },
+    );
   });
 
   it("stores a note with the injected id and timestamp", async () => {
