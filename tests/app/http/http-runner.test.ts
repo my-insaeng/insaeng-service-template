@@ -1,3 +1,4 @@
+import { Unauthenticated } from "@insaeng/auth/domain";
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
 import { NodeHttpRunner } from "../../../src/app/http/http-runner.js";
@@ -7,6 +8,9 @@ import { HonoHttpServer } from "../../../src/app/http/http-server.js";
 function buildApp() {
   return new HonoHttpServer({
     logger: pino({ level: "silent" }),
+    verifyAccessToken: {
+      execute: () => Promise.reject(new Unauthenticated()),
+    },
     health: new HealthRoute(() => true),
   }).app;
 }

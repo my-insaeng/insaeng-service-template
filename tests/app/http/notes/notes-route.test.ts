@@ -1,3 +1,6 @@
+import { fileURLToPath } from "node:url";
+import { createAuth } from "@insaeng/auth";
+import { TestIssuerSource } from "@insaeng/auth/testing";
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
 import { HealthRoute } from "../../../../src/app/http/health/health-route.js";
@@ -12,6 +15,25 @@ import { FakeNotesRepo, aNote } from "../../../support/notes/fake-repo.js";
 
 const problemContentType = "application/problem+json";
 const fixedNow = new Date("2026-06-01T12:00:00.000Z");
+const authzDir = fileURLToPath(new URL("../../../../authz", import.meta.url));
+const issuer = await TestIssuerSource.create();
+const auth = createAuth({
+  keys: issuer.keys,
+  issuer: issuer.issuer,
+  audience: issuer.audience,
+  authzDir,
+});
+const tokens = new Map(
+  await Promise.all(
+    ["alice", "bob"].map(
+      async (user) =>
+        [
+          user,
+          await issuer.signAccessToken({ sub: user, roles: ["editor"] }),
+        ] as const,
+    ),
+  ),
+);
 
 function buildApp(...seed: Note[]) {
   const repo = new FakeNotesRepo(...seed);
@@ -32,6 +54,7 @@ function buildApp(...seed: Note[]) {
   };
   const { app } = new HonoHttpServer({
     logger: pino({ level: "silent" }),
+    verifyAccessToken: auth.verifyAccessToken,
     health: new HealthRoute(() => true),
     routes: [new NotesRoute(notes)],
   });
@@ -40,7 +63,7 @@ function buildApp(...seed: Note[]) {
 
 function as(userId: string, init: RequestInit = {}): RequestInit {
   const headers = new Headers(init.headers);
-  headers.set("x-user-id", userId);
+  headers.set("Authorization", `Bearer ${tokens.get(userId) ?? "unsigned"}`);
   return { ...init, headers };
 }
 
@@ -176,7 +199,7 @@ describe("DELETE /notes/{id}", () => {
   });
 });
 
-describe("the x-user-id header", () => {
+describe("authentication", () => {
   const requests: [string, string, RequestInit][] = [
     ["POST", "/notes", jsonBody({ title: "Groceries", body: "" })],
     ["GET", "/notes", {}],
@@ -185,22 +208,33 @@ describe("the x-user-id header", () => {
   ];
 
   it.each(requests)(
-    "answers %s %s without it with a 401 problem",
+    "answers %s %s without a bearer token with a 401 problem",
     async (_method, path, init) => {
       const { app, repo } = buildApp(aNote({ id: "note-1" }));
       const response = await app.request(path, init);
       const body = await expectProblem(response, 401);
-      expect(body.detail).toBe("The x-user-id header is required");
+      expect(body.detail).toBe("A valid bearer access token is required");
+      expect(response.headers.get("www-authenticate")).toBe("Bearer");
       expect(repo.notes.size).toBe(1);
     },
   );
 
   it.each(requests)(
-    "answers %s %s with an empty value with a 401 problem",
+    "answers %s %s with a token from another issuer with a 401 problem",
     async (_method, path, init) => {
-      const { app } = buildApp(aNote({ id: "note-1" }));
-      const response = await app.request(path, as(" ", init));
+      const { app, repo } = buildApp(aNote({ id: "note-1" }));
+      const stranger = await TestIssuerSource.create({
+        issuer: issuer.issuer,
+        audience: issuer.audience,
+      });
+      const headers = new Headers(init.headers);
+      headers.set(
+        "Authorization",
+        `Bearer ${await stranger.signAccessToken({ sub: "alice", roles: [] })}`,
+      );
+      const response = await app.request(path, { ...init, headers });
       await expectProblem(response, 401);
+      expect(repo.notes.size).toBe(1);
     },
   );
 });
@@ -236,7 +270,7 @@ describe("the OpenAPI document", () => {
     ]);
   });
 
-  it("describes the notes routes and the caller header", async () => {
+  it("describes the notes routes and the permission each requires", async () => {
     const { app } = buildApp();
     const response = await app.request("/openapi.json");
     const document = (await response.json()) as {
@@ -245,7 +279,7 @@ describe("the OpenAPI document", () => {
         Record<
           string,
           {
-            parameters?: { name: string; in: string; required?: boolean }[];
+            security?: Record<string, string[]>[];
             responses: Record<string, unknown>;
           }
         >
@@ -269,14 +303,11 @@ describe("the OpenAPI document", () => {
     expect(Object.keys(operations.delete?.responses ?? {})).toEqual(
       expect.arrayContaining(["204", "401", "403", "404"]),
     );
-    for (const operation of Object.values(operations)) {
-      expect(operation?.parameters).toContainEqual(
-        expect.objectContaining({
-          name: "x-user-id",
-          in: "header",
-          required: true,
-        }),
-      );
-    }
+    expect(operations.post?.security).toEqual([{ insaeng: ["notes:create"] }]);
+    expect(operations.list?.security).toEqual([{ insaeng: ["notes:list"] }]);
+    expect(operations.get?.security).toEqual([{ insaeng: ["notes:read"] }]);
+    expect(operations.delete?.security).toEqual([
+      { insaeng: ["notes:delete"] },
+    ]);
   });
 });

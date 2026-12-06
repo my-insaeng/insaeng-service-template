@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { Writable } from "node:stream";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import {
+  Forbidden,
+  Unauthenticated,
+  type Principal,
+} from "@insaeng/auth/domain";
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
 import { HealthRoute } from "../../../src/app/http/health/health-route.js";
@@ -34,6 +39,11 @@ function testLogger() {
   return { logger: pino({ level: "info" }, stream), lines };
 }
 
+const principal: Principal = { kind: "user", id: "alice", roles: [] };
+const goodToken = "good-token";
+const authorized = { headers: { Authorization: `Bearer ${goodToken}` } };
+const security = [{ insaeng: [] }];
+
 class TeapotRoute implements HttpRoute {
   register(app: OpenAPIHono): void {
     const routes = new OpenAPIHono();
@@ -42,6 +52,7 @@ class TeapotRoute implements HttpRoute {
       createRoute({
         method: "get",
         path: "/teapot",
+        security,
         responses: { 200: { description: "Never answered" } },
       }),
       () => {
@@ -52,6 +63,24 @@ class TeapotRoute implements HttpRoute {
   }
 }
 
+class ThrowingRoute implements HttpRoute {
+  constructor(private readonly error: Error) {}
+
+  register(app: OpenAPIHono): void {
+    app.openapi(
+      createRoute({
+        method: "get",
+        path: "/throws",
+        security,
+        responses: { 200: { description: "Never answered" } },
+      }),
+      () => {
+        throw this.error;
+      },
+    );
+  }
+}
+
 function buildApp(
   ready: () => boolean | Promise<boolean> = () => true,
   routes: readonly HttpRoute[] = [],
@@ -59,6 +88,12 @@ function buildApp(
   const { logger, lines } = testLogger();
   const server = new HonoHttpServer({
     logger,
+    verifyAccessToken: {
+      execute: (token) =>
+        token === goodToken
+          ? Promise.resolve(principal)
+          : Promise.reject(new Unauthenticated()),
+    },
     health: new HealthRoute(ready),
     routes,
   });
@@ -83,7 +118,7 @@ describe("HonoHttpServer", () => {
 
   it("lets a feature route answer its errors with its own handler", async () => {
     const { app, lines } = buildApp(() => true, [new TeapotRoute()]);
-    const response = await app.request("/teapot");
+    const response = await app.request("/teapot", authorized);
     expect(response.status).toBe(418);
     expect(await response.json()).toEqual({ handledBy: "teapot" });
     expect(lines.some((line) => line.msg === "unhandled error")).toBe(false);
@@ -132,9 +167,79 @@ describe("HonoHttpServer", () => {
     ).toEqual(expect.arrayContaining(["200", "503"]));
   });
 
-  it("answers unknown routes with a 404 problem", async () => {
+  it("keeps the probes and the OpenAPI document public", async () => {
+    const { app } = buildApp(() => true, [new TeapotRoute()]);
+    for (const path of ["/healthz", "/readyz", "/openapi.json"]) {
+      expect((await app.request(path)).status).toBe(200);
+    }
+  });
+
+  it("answers a feature route without a bearer token with a 401 problem", async () => {
+    const { app } = buildApp(() => true, [new TeapotRoute()]);
+    const response = await app.request("/teapot");
+    expect(response.status).toBe(401);
+    expect(response.headers.get("content-type")).toBe(problemContentType);
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
+  });
+
+  it("answers a rejected bearer token with a 401 problem", async () => {
+    const { app } = buildApp(() => true, [new TeapotRoute()]);
+    const response = await app.request("/teapot", {
+      headers: { Authorization: "Bearer forged" },
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it("answers Forbidden from a feature with a 403 problem", async () => {
+    const { app, lines } = buildApp(
+      () => true,
+      [new ThrowingRoute(new Forbidden("notes:delete"))],
+    );
+    const response = await app.request("/throws", authorized);
+    expect(response.status).toBe(403);
+    expect(response.headers.get("content-type")).toBe(problemContentType);
+    expect(await response.json()).toMatchObject({
+      status: 403,
+      detail: "The caller may not notes:delete",
+      instance: "/throws",
+    });
+    expect(lines.some((line) => line.msg === "unhandled error")).toBe(false);
+  });
+
+  it("answers Unauthenticated from a feature with a 401 problem", async () => {
+    const { app } = buildApp(
+      () => true,
+      [new ThrowingRoute(new Unauthenticated())],
+    );
+    const response = await app.request("/throws", authorized);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
+  });
+
+  it("describes the bearer security scheme in the OpenAPI document", async () => {
+    const { app } = buildApp();
+    const response = await app.request("/openapi.json");
+    const document = (await response.json()) as {
+      components: { securitySchemes: Record<string, unknown> };
+    };
+    expect(document.components.securitySchemes).toEqual({
+      insaeng: expect.objectContaining({
+        type: "http",
+        scheme: "bearer",
+      }) as unknown,
+    });
+  });
+
+  it("answers unknown routes without a bearer token with a 401 problem", async () => {
     const { app } = buildApp();
     const response = await app.request("/nope");
+    expect(response.status).toBe(401);
+    expect(response.headers.get("content-type")).toBe(problemContentType);
+  });
+
+  it("answers unknown routes with a 404 problem", async () => {
+    const { app } = buildApp();
+    const response = await app.request("/nope", authorized);
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toBe(problemContentType);
     expect(await response.json()).toEqual({
@@ -151,7 +256,7 @@ describe("HonoHttpServer", () => {
     app.get("/boom", () => {
       throw new Error("database password is hunter2");
     });
-    const response = await app.request("/boom");
+    const response = await app.request("/boom", authorized);
     expect(response.status).toBe(500);
     expect(response.headers.get("content-type")).toBe(problemContentType);
     const body = await response.text();
@@ -180,7 +285,7 @@ describe("HonoHttpServer", () => {
       }),
       (c) => c.json({ count: c.req.valid("query").count }, 200),
     );
-    const response = await app.request("/echo?count=abc");
+    const response = await app.request("/echo?count=abc", authorized);
     expect(response.status).toBe(400);
     expect(response.headers.get("content-type")).toBe(problemContentType);
     const body = (await response.json()) as {

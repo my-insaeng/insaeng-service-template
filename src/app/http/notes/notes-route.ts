@@ -1,15 +1,15 @@
 import { OpenAPIHono, createRoute } from "@hono/zod-openapi";
+import type { AuthEnv } from "@insaeng/auth/hono";
 import type { Note } from "../../../domain/notes/note-entity.js";
 import type { CreateNoteUseCase } from "../../../domain/notes/use-cases/create-note-use-case.js";
 import type { GetNoteUseCase } from "../../../domain/notes/use-cases/get-note-use-case.js";
 import type { ListNotesUseCase } from "../../../domain/notes/use-cases/list-notes-use-case.js";
 import type { RemoveNoteUseCase } from "../../../domain/notes/use-cases/remove-note-use-case.js";
 import type { HttpRoute } from "../http-server.js";
-import { callerMiddleware } from "../caller-middleware.js";
 import {
-  CallerHeadersSchema,
-  unauthorizedResponseSchema,
-} from "../caller-schema.js";
+  permissionSecuritySchema,
+  unauthenticatedResponseSchema,
+} from "../auth-schema.js";
 import { validationErrorHandler } from "../problem-error-handler.js";
 import { problemResponseSchema } from "../problem-schema.js";
 import { notesErrorHandler } from "./notes-error-handler.js";
@@ -45,9 +45,8 @@ const createNoteOperation = createRoute({
   path: "/notes",
   tags: ["notes"],
   summary: "Create a note owned by the caller",
-  middleware: callerMiddleware,
+  security: permissionSecuritySchema("notes:create"),
   request: {
-    headers: CallerHeadersSchema,
     body: {
       required: true,
       content: { "application/json": { schema: CreateNoteBodySchema } },
@@ -59,7 +58,7 @@ const createNoteOperation = createRoute({
       content: { "application/json": { schema: NoteSchema } },
     },
     400: problemResponseSchema("Invalid note"),
-    401: unauthorizedResponseSchema,
+    401: unauthenticatedResponseSchema,
     500: unexpected,
   },
 });
@@ -69,14 +68,13 @@ const listNotesOperation = createRoute({
   path: "/notes",
   tags: ["notes"],
   summary: "List the caller's notes, newest first",
-  middleware: callerMiddleware,
-  request: { headers: CallerHeadersSchema },
+  security: permissionSecuritySchema("notes:list"),
   responses: {
     200: {
       description: "The caller's notes",
       content: { "application/json": { schema: NoteListSchema } },
     },
-    401: unauthorizedResponseSchema,
+    401: unauthenticatedResponseSchema,
     500: unexpected,
   },
 });
@@ -86,14 +84,14 @@ const getNoteOperation = createRoute({
   path: "/notes/{id}",
   tags: ["notes"],
   summary: "Get a note by id",
-  middleware: callerMiddleware,
-  request: { headers: CallerHeadersSchema, params: NoteIdParamsSchema },
+  security: permissionSecuritySchema("notes:read"),
+  request: { params: NoteIdParamsSchema },
   responses: {
     200: {
       description: "The note",
       content: { "application/json": { schema: NoteSchema } },
     },
-    401: unauthorizedResponseSchema,
+    401: unauthenticatedResponseSchema,
     404: problemResponseSchema("Note not found"),
     500: unexpected,
   },
@@ -104,11 +102,11 @@ const removeNoteOperation = createRoute({
   path: "/notes/{id}",
   tags: ["notes"],
   summary: "Delete a note owned by the caller",
-  middleware: callerMiddleware,
-  request: { headers: CallerHeadersSchema, params: NoteIdParamsSchema },
+  security: permissionSecuritySchema("notes:delete"),
+  request: { params: NoteIdParamsSchema },
   responses: {
     204: { description: "The note was deleted" },
-    401: unauthorizedResponseSchema,
+    401: unauthenticatedResponseSchema,
     403: problemResponseSchema("The caller does not own the note"),
     404: problemResponseSchema("Note not found"),
     500: unexpected,
@@ -119,22 +117,22 @@ export class NotesRoute implements HttpRoute {
   constructor(private readonly notes: NotesUseCases) {}
 
   register(app: OpenAPIHono): void {
-    const routes = new OpenAPIHono({ defaultHook: validationErrorHandler });
+    const routes = new OpenAPIHono<AuthEnv>({
+      defaultHook: validationErrorHandler,
+    });
 
     routes.onError(notesErrorHandler);
 
     routes.openapi(createNoteOperation, async (c) => {
       const note = await this.notes.create.execute({
-        ownerId: c.req.valid("header")["x-user-id"],
+        ownerId: c.get("principal").id,
         ...c.req.valid("json"),
       });
       return c.json(toNoteResponse(note), 201);
     });
 
     routes.openapi(listNotesOperation, async (c) => {
-      const owned = await this.notes.list.execute(
-        c.req.valid("header")["x-user-id"],
-      );
+      const owned = await this.notes.list.execute(c.get("principal").id);
       return c.json({ notes: owned.map(toNoteResponse) }, 200);
     });
 
@@ -146,7 +144,7 @@ export class NotesRoute implements HttpRoute {
     routes.openapi(removeNoteOperation, async (c) => {
       await this.notes.remove.execute({
         id: c.req.valid("param").id,
-        actorId: c.req.valid("header")["x-user-id"],
+        actorId: c.get("principal").id,
       });
       return c.body(null, 204);
     });
