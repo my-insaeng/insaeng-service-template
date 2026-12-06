@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { describe, expect, it, vi } from "vitest";
-import { runMigrationSource } from "../../../../src/data/sources/db/migration-source.js";
+import { NodePgMigrationSource } from "../../../../src/data/sources/db/migration-source.js";
 import { freshDatabase } from "../../../support/fresh-database.js";
 
 const fixtures = (name: string) =>
@@ -13,6 +13,16 @@ const ordered = fixtures("ordered");
 const newerOnly = fixtures("newer-only");
 
 const silentLogger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() });
+
+type SilentLogger = ReturnType<typeof silentLogger>;
+
+function loggedMigrations(logger: SilentLogger): string[] {
+  return logger.info.mock.calls.flatMap(([fields]: unknown[]) =>
+    typeof fields === "object" && fields !== null && "migrations" in fields
+      ? (fields.migrations as string[])
+      : [],
+  );
+}
 
 async function appliedNames(databaseUrl: string): Promise<string[]> {
   const client = new pg.Client({ connectionString: databaseUrl });
@@ -31,20 +41,21 @@ const concurrentDatabase = await freshDatabase();
 const outOfOrderDatabase = await freshDatabase();
 const rerunDatabase = await freshDatabase();
 
-describe("runMigrationSource", () => {
+describe("NodePgMigrationSource", () => {
   it("applies each migration exactly once across concurrent calls", async () => {
-    const options = {
-      databaseUrl: concurrentDatabase,
-      dir: ordered,
-      logger: silentLogger(),
-    };
+    const loggers = [silentLogger(), silentLogger()];
 
-    const results = await Promise.all([
-      runMigrationSource(options),
-      runMigrationSource(options),
-    ]);
+    await Promise.all(
+      loggers.map((logger) =>
+        new NodePgMigrationSource({
+          databaseUrl: concurrentDatabase,
+          dir: ordered,
+          logger,
+        }).run(),
+      ),
+    );
 
-    expect(results.flat().toSorted()).toEqual([
+    expect(loggers.flatMap(loggedMigrations).toSorted()).toEqual([
       "1_create_widgets",
       "2_create_gadgets",
     ]);
@@ -56,18 +67,18 @@ describe("runMigrationSource", () => {
 
   it("rejects an older migration added after a newer one was applied", async () => {
     const logger = silentLogger();
-    await runMigrationSource({
+    await new NodePgMigrationSource({
       databaseUrl: outOfOrderDatabase,
       dir: newerOnly,
       logger,
-    });
+    }).run();
 
     await expect(
-      runMigrationSource({
+      new NodePgMigrationSource({
         databaseUrl: outOfOrderDatabase,
         dir: ordered,
         logger,
-      }),
+      }).run(),
     ).rejects.toThrow(
       "Not run migration 1_create_widgets is preceding already run migration 2_create_gadgets",
     );
@@ -80,11 +91,19 @@ describe("runMigrationSource", () => {
     const options = {
       databaseUrl: rerunDatabase,
       dir: ordered,
-      logger: silentLogger(),
     };
-    await runMigrationSource(options);
+    await new NodePgMigrationSource({
+      ...options,
+      logger: silentLogger(),
+    }).run();
+    const rerunLogger = silentLogger();
 
-    expect(await runMigrationSource(options)).toEqual([]);
+    await new NodePgMigrationSource({ ...options, logger: rerunLogger }).run();
+
+    expect(rerunLogger.info).toHaveBeenCalledWith(
+      { migrations: [] },
+      "migrations applied",
+    );
     expect(await appliedNames(rerunDatabase)).toEqual([
       "1_create_widgets",
       "2_create_gadgets",

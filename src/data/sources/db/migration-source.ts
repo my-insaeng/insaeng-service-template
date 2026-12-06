@@ -17,21 +17,27 @@ export interface MigrationSourceOptions {
   logger: MigrationLogger;
 }
 
-export async function runMigrationSource({
-  databaseUrl,
-  dir,
-  logger,
-}: MigrationSourceOptions): Promise<string[]> {
-  const applied = await runner({
-    databaseUrl,
-    dir,
-    logger,
-    migrationsTable: "pgmigrations",
-    direction: "up",
-    advisoryLockMode: "wait",
-    checkOrder: true,
-  });
-  const names = applied.map(({ name }) => name);
-  logger.info({ migrations: names }, "migrations applied");
-  return names;
+export interface MigrationSource {
+  run(): Promise<void>;
+}
+
+export class NodePgMigrationSource implements MigrationSource {
+  constructor(private readonly options: MigrationSourceOptions) {}
+
+  async run(): Promise<void> {
+    const { databaseUrl, dir, logger } = this.options;
+    const applied = await runner({
+      databaseUrl,
+      dir,
+      logger,
+      migrationsTable: "pgmigrations",
+      direction: "up",
+      advisoryLockMode: "wait",
+      checkOrder: true,
+    });
+    logger.info(
+      { migrations: applied.map(({ name }) => name) },
+      "migrations applied",
+    );
+  }
 }

@@ -1,15 +1,15 @@
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
-import { startHttpRunner } from "../../../src/app/http/http-runner.js";
+import { NodeHttpRunner } from "../../../src/app/http/http-runner.js";
 import { createHttpServer } from "../../../src/app/http/http-server.js";
 
-describe("startHttpRunner", () => {
+describe("NodeHttpRunner", () => {
   it("listens on an ephemeral port and stops cleanly", async () => {
     const app = createHttpServer({
       logger: pino({ level: "silent" }),
       ready: () => true,
     });
-    const server = await startHttpRunner(app, 0);
+    const server = await new NodeHttpRunner(app, 0).start();
     expect(server.port).toBeGreaterThan(0);
 
     const response = await fetch(
@@ -28,8 +28,8 @@ describe("startHttpRunner", () => {
       logger: pino({ level: "silent" }),
       ready: () => true,
     });
-    const first = await startHttpRunner(app, 0);
-    await expect(startHttpRunner(app, first.port)).rejects.toThrow(
+    const first = await new NodeHttpRunner(app, 0).start();
+    await expect(new NodeHttpRunner(app, first.port).start()).rejects.toThrow(
       /EADDRINUSE/,
     );
     await first.stop();

@@ -20,15 +20,26 @@ function close(server: ServerType): Promise<void> {
   });
 }
 
-export function startHttpRunner(
-  app: FetchApp,
-  port: number,
-): Promise<RunningServer> {
-  return new Promise((resolve, reject) => {
-    const server = listen({ fetch: app.fetch, port }, (info) => {
-      server.off("error", reject);
-      resolve({ port: info.port, stop: () => close(server) });
+export interface HttpRunner {
+  start(): Promise<RunningServer>;
+}
+
+export class NodeHttpRunner implements HttpRunner {
+  constructor(
+    private readonly app: FetchApp,
+    private readonly port: number,
+  ) {}
+
+  start(): Promise<RunningServer> {
+    return new Promise((resolve, reject) => {
+      const server = listen(
+        { fetch: this.app.fetch, port: this.port },
+        (info) => {
+          server.off("error", reject);
+          resolve({ port: info.port, stop: () => close(server) });
+        },
+      );
+      server.once("error", reject);
     });
-    server.once("error", reject);
-  });
+  }
 }
