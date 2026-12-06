@@ -1,33 +1,23 @@
-import type { Context } from "hono";
 import {
   Forbidden,
   Invalid,
   NotFound,
 } from "../../../domain/notes/note-entity.js";
-import {
-  ProblemException,
-  problemErrorHandler,
-} from "../problem-error-handler.js";
+import { createProblemErrorHandler } from "../problem-error-handler.js";
 
-function toProblemException(error: Error): ProblemException | undefined {
+export const notesErrorHandler = createProblemErrorHandler((error) => {
   if (error instanceof Invalid) {
-    return new ProblemException(400, error.message, [
-      { path: error.field, message: error.message },
-    ]);
+    return {
+      status: 400,
+      detail: error.message,
+      errors: [{ path: error.field, message: error.message }],
+    };
   }
   if (error instanceof Forbidden) {
-    return new ProblemException(403, error.message);
+    return { status: 403, detail: error.message };
   }
   if (error instanceof NotFound) {
-    return new ProblemException(404, error.message);
+    return { status: 404, detail: error.message };
   }
   return undefined;
-}
-
-export function notesErrorHandler(error: Error, c: Context): Response {
-  const exception = toProblemException(error);
-  if (exception === undefined) {
-    throw error;
-  }
-  return problemErrorHandler(exception, c);
-}
+});
