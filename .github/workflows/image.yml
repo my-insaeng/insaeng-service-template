@@ -42,6 +42,9 @@ jobs:
           --read-only --tmpfs /tmp
           --network host
           --env DATABASE_URL=postgres://postgres:postgres@localhost:5432/service
+          --env AUTH_ISSUER=https://auth.insaeng.test
+          --env AUTH_AUDIENCE=insaeng-service-template
+          --env AUTH_JWKS_URL=https://auth.insaeng.test/.well-known/jwks.json
           service:smoke
       - name: Wait for readiness
         run: |

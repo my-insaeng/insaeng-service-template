@@ -24,6 +24,7 @@ COPY --from=prod-deps /prod/package.json ./package.json
 COPY --from=prod-deps /prod/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
+COPY authz ./authz
 USER 1000:1000
 EXPOSE 3000
 CMD ["node", "dist/main.js"]
