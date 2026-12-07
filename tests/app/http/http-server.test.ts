@@ -81,9 +81,23 @@ class ThrowingRoute implements HttpRoute {
   }
 }
 
+class PassThroughRoute implements HttpRoute {
+  register(app: OpenAPIHono): void {
+    app.all("/public/*", (c) => this.handle(c.req.raw));
+  }
+
+  private handle(request: Request): Response {
+    return Response.json({
+      method: request.method,
+      path: new URL(request.url).pathname,
+    });
+  }
+}
+
 function buildApp(
   ready: () => boolean | Promise<boolean> = () => true,
   routes: readonly HttpRoute[] = [],
+  publicRoutes: readonly HttpRoute[] = [],
 ) {
   const { logger, lines } = testLogger();
   const server = new HonoHttpServer({
@@ -94,7 +108,7 @@ function buildApp(
           ? Promise.resolve(principal)
           : Promise.reject(new Unauthenticated()),
     },
-    health: new HealthRoute(ready),
+    publicRoutes: [new HealthRoute(ready), ...publicRoutes],
     routes,
   });
   return { app: server.app, lines };
@@ -104,7 +118,11 @@ const problemContentType = "application/problem+json";
 
 describe("HonoHttpServer", () => {
   it("lists every health and feature operation in the OpenAPI document", async () => {
-    const { app } = buildApp(() => true, [new TeapotRoute()]);
+    const { app } = buildApp(
+      () => true,
+      [new TeapotRoute()],
+      [new PassThroughRoute()],
+    );
     const response = await app.request("/openapi.json");
     const document = (await response.json()) as {
       paths: Record<string, Record<string, unknown>>;
@@ -172,6 +190,33 @@ describe("HonoHttpServer", () => {
     for (const path of ["/healthz", "/readyz", "/openapi.json"]) {
       expect((await app.request(path)).status).toBe(200);
     }
+  });
+
+  it("answers a public non-OpenAPI route without a bearer token", async () => {
+    const { app } = buildApp(
+      () => true,
+      [new TeapotRoute()],
+      [new PassThroughRoute()],
+    );
+    for (const method of ["GET", "POST"]) {
+      const response = await app.request("/public/sign-in", { method });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        method,
+        path: "/public/sign-in",
+      });
+    }
+  });
+
+  it("still requires a bearer token for feature routes beside public routes", async () => {
+    const { app } = buildApp(
+      () => true,
+      [new TeapotRoute()],
+      [new PassThroughRoute()],
+    );
+    const response = await app.request("/teapot");
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
   });
 
   it("answers a feature route without a bearer token with a 401 problem", async () => {
