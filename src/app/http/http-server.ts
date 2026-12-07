@@ -29,7 +29,7 @@ export interface HttpServer {
 export interface HonoHttpServerDeps {
   logger: Logger;
   verifyAccessToken: VerifyAccessTokenUseCase;
-  health: HttpRoute;
+  publicRoutes: readonly HttpRoute[];
   routes?: readonly HttpRoute[];
 }
 
@@ -43,7 +43,7 @@ export class HonoHttpServer implements HttpServer {
   constructor({
     logger,
     verifyAccessToken,
-    health,
+    publicRoutes,
     routes = [],
   }: HonoHttpServerDeps) {
     this.logger = logger;
@@ -62,7 +62,9 @@ export class HonoHttpServer implements HttpServer {
       );
     });
 
-    health.register(this.app);
+    for (const route of publicRoutes) {
+      route.register(this.app);
+    }
     this.app.doc31("/openapi.json", {
       openapi: "3.1.0",
       info: apiInfo,

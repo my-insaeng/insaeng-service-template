@@ -11,7 +11,7 @@ function buildApp() {
     verifyAccessToken: {
       execute: () => Promise.reject(new Unauthenticated()),
     },
-    health: new HealthRoute(() => true),
+    publicRoutes: [new HealthRoute(() => true)],
   }).app;
 }
 

@@ -51,7 +51,7 @@ export function createDependencies(config: AppConfig): Dependencies {
   const server: HttpServer = new HonoHttpServer({
     logger,
     verifyAccessToken: auth.verifyAccessToken,
-    health: new HealthRoute(() => db.ping()),
+    publicRoutes: [new HealthRoute(() => db.ping())],
     routes: [new NotesRoute({ create, list, get, remove })],
   });
 

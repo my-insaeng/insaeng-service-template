@@ -59,7 +59,7 @@ function buildApp(...seed: Note[]) {
   const { app } = new HonoHttpServer({
     logger: pino({ level: "silent" }),
     verifyAccessToken: auth.verifyAccessToken,
-    health: new HealthRoute(() => true),
+    publicRoutes: [new HealthRoute(() => true)],
     routes: [new NotesRoute(notes)],
   });
   return { app, repo };
