@@ -1,13 +1,10 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import {
-  Forbidden,
-  Unauthenticated,
-  type VerifyAccessTokenUseCase,
-} from "@insaeng/auth/domain";
-import { authErrorHandler, createAuthMiddleware } from "@insaeng/auth/hono";
+import { Forbidden, Unauthenticated } from "@insaeng/auth/domain";
+import { authErrorHandler } from "@insaeng/auth/hono";
+import type { MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
+import type { SecuritySchemeObject } from "openapi3-ts/oas31";
 import type { Logger } from "pino";
-import { bearerSecuritySchemesSchema } from "./auth-schema.js";
 import {
   problemErrorHandler,
   validationErrorHandler,
@@ -22,13 +19,18 @@ export interface HttpRoute {
   register(app: OpenAPIHono): void;
 }
 
+export interface HttpAuthentication {
+  readonly securitySchemes: Readonly<Record<string, SecuritySchemeObject>>;
+  middleware(features: OpenAPIHono): MiddlewareHandler;
+}
+
 export interface HttpServer {
   readonly app: OpenAPIHono;
 }
 
 export interface HonoHttpServerDeps {
   logger: Logger;
-  verifyAccessToken: VerifyAccessTokenUseCase;
+  authentication: HttpAuthentication;
   publicRoutes: readonly HttpRoute[];
   routes?: readonly HttpRoute[];
 }
@@ -42,7 +44,7 @@ export class HonoHttpServer implements HttpServer {
 
   constructor({
     logger,
-    verifyAccessToken,
+    authentication,
     publicRoutes,
     routes = [],
   }: HonoHttpServerDeps) {
@@ -69,7 +71,9 @@ export class HonoHttpServer implements HttpServer {
       openapi: "3.1.0",
       info: apiInfo,
     });
-    for (const [name, scheme] of Object.entries(bearerSecuritySchemesSchema)) {
+    for (const [name, scheme] of Object.entries(
+      authentication.securitySchemes,
+    )) {
       this.app.openAPIRegistry.registerComponent(
         "securitySchemes",
         name,
@@ -80,9 +84,7 @@ export class HonoHttpServer implements HttpServer {
     for (const route of routes) {
       route.register(this.features);
     }
-    this.app.use(
-      createAuthMiddleware({ app: this.features, verifyAccessToken }),
-    );
+    this.app.use(authentication.middleware(this.features));
     this.app.route("/", this.features);
 
     this.app.notFound((c) =>
