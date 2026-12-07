@@ -5,6 +5,7 @@ import { createAuth } from "@insaeng/auth";
 import pino from "pino";
 import type { Logger } from "pino";
 import type { AppConfig } from "./app/app-config.js";
+import { BearerAuthenticationMiddleware } from "./app/http/bearer-authentication-middleware.js";
 import { HealthRoute } from "./app/http/health/health-route.js";
 import { HonoHttpServer } from "./app/http/http-server.js";
 import type { HttpServer } from "./app/http/http-server.js";
@@ -50,7 +51,7 @@ export function createDependencies(config: AppConfig): Dependencies {
   // App
   const server: HttpServer = new HonoHttpServer({
     logger,
-    verifyAccessToken: auth.verifyAccessToken,
+    authentication: new BearerAuthenticationMiddleware(auth.verifyAccessToken),
     publicRoutes: [new HealthRoute(() => db.ping())],
     routes: [new NotesRoute({ create, list, get, remove })],
   });

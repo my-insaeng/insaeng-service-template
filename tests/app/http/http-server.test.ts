@@ -1,16 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { Writable } from "node:stream";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
-import {
-  Forbidden,
-  Unauthenticated,
-  type Principal,
-} from "@insaeng/auth/domain";
+import { Forbidden, Unauthenticated } from "@insaeng/auth/domain";
+import type { AuthEnv } from "@insaeng/auth/hono";
+import type { MiddlewareHandler } from "hono";
+import { createMiddleware } from "hono/factory";
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
 import { HealthRoute } from "../../../src/app/http/health/health-route.js";
 import {
   HonoHttpServer,
+  type HttpAuthentication,
   type HttpRoute,
 } from "../../../src/app/http/http-server.js";
 
@@ -39,10 +39,49 @@ function testLogger() {
   return { logger: pino({ level: "info" }, stream), lines };
 }
 
-const principal: Principal = { kind: "user", id: "alice", roles: [] };
-const goodToken = "good-token";
-const authorized = { headers: { Authorization: `Bearer ${goodToken}` } };
-const security = [{ insaeng: [] }];
+const userHeader = "X-Test-User";
+const authorized = { headers: { [userHeader]: "alice" } };
+const security = [{ testUser: [] }];
+
+class TestUserAuthentication implements HttpAuthentication {
+  readonly securitySchemes = {
+    testUser: { type: "apiKey", in: "header", name: userHeader },
+  } as const;
+  guardedPaths: string[] = [];
+
+  middleware(features: OpenAPIHono): MiddlewareHandler {
+    this.guardedPaths = Object.keys(
+      features.getOpenAPI31Document({
+        openapi: "3.1.0",
+        info: { title: "features", version: "0.0.0" },
+      }).paths ?? {},
+    );
+    return createMiddleware<AuthEnv>(async (c, next) => {
+      const id = c.req.header(userHeader);
+      if (id === undefined) {
+        throw new Unauthenticated();
+      }
+      c.set("principal", { kind: "user", id, roles: [] });
+      await next();
+    });
+  }
+}
+
+class WhoAmIRoute implements HttpRoute {
+  register(app: OpenAPIHono): void {
+    const routes = new OpenAPIHono<AuthEnv>();
+    routes.openapi(
+      createRoute({
+        method: "get",
+        path: "/whoami",
+        security,
+        responses: { 200: { description: "The caller" } },
+      }),
+      (c) => c.json({ id: c.var.principal.id }, 200),
+    );
+    app.route("/", routes);
+  }
+}
 
 class TeapotRoute implements HttpRoute {
   register(app: OpenAPIHono): void {
@@ -100,18 +139,14 @@ function buildApp(
   publicRoutes: readonly HttpRoute[] = [],
 ) {
   const { logger, lines } = testLogger();
+  const authentication = new TestUserAuthentication();
   const server = new HonoHttpServer({
     logger,
-    verifyAccessToken: {
-      execute: (token) =>
-        token === goodToken
-          ? Promise.resolve(principal)
-          : Promise.reject(new Unauthenticated()),
-    },
+    authentication,
     publicRoutes: [new HealthRoute(ready), ...publicRoutes],
     routes,
   });
-  return { app: server.app, lines };
+  return { app: server.app, lines, authentication };
 }
 
 const problemContentType = "application/problem+json";
@@ -192,7 +227,23 @@ describe("HonoHttpServer", () => {
     }
   });
 
-  it("answers a public non-OpenAPI route without a bearer token", async () => {
+  it("hands the authentication only the feature routes to guard", () => {
+    const { authentication } = buildApp(
+      () => true,
+      [new TeapotRoute(), new WhoAmIRoute()],
+      [new PassThroughRoute()],
+    );
+    expect(authentication.guardedPaths).toEqual(["/teapot", "/whoami"]);
+  });
+
+  it("gives feature routes the principal the authentication set", async () => {
+    const { app } = buildApp(() => true, [new WhoAmIRoute()]);
+    const response = await app.request("/whoami", authorized);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: "alice" });
+  });
+
+  it("answers a public non-OpenAPI route without credentials", async () => {
     const { app } = buildApp(
       () => true,
       [new TeapotRoute()],
@@ -208,7 +259,7 @@ describe("HonoHttpServer", () => {
     }
   });
 
-  it("still requires a bearer token for feature routes beside public routes", async () => {
+  it("answers a feature route beside public routes without credentials with a 401 problem", async () => {
     const { app } = buildApp(
       () => true,
       [new TeapotRoute()],
@@ -216,23 +267,7 @@ describe("HonoHttpServer", () => {
     );
     const response = await app.request("/teapot");
     expect(response.status).toBe(401);
-    expect(response.headers.get("www-authenticate")).toBe("Bearer");
-  });
-
-  it("answers a feature route without a bearer token with a 401 problem", async () => {
-    const { app } = buildApp(() => true, [new TeapotRoute()]);
-    const response = await app.request("/teapot");
-    expect(response.status).toBe(401);
     expect(response.headers.get("content-type")).toBe(problemContentType);
-    expect(response.headers.get("www-authenticate")).toBe("Bearer");
-  });
-
-  it("answers a rejected bearer token with a 401 problem", async () => {
-    const { app } = buildApp(() => true, [new TeapotRoute()]);
-    const response = await app.request("/teapot", {
-      headers: { Authorization: "Bearer forged" },
-    });
-    expect(response.status).toBe(401);
   });
 
   it("answers Forbidden from a feature with a 403 problem", async () => {
@@ -261,21 +296,18 @@ describe("HonoHttpServer", () => {
     expect(response.headers.get("www-authenticate")).toBe("Bearer");
   });
 
-  it("describes the bearer security scheme in the OpenAPI document", async () => {
+  it("describes the authentication's security schemes in the OpenAPI document", async () => {
     const { app } = buildApp();
     const response = await app.request("/openapi.json");
     const document = (await response.json()) as {
       components: { securitySchemes: Record<string, unknown> };
     };
     expect(document.components.securitySchemes).toEqual({
-      insaeng: expect.objectContaining({
-        type: "http",
-        scheme: "bearer",
-      }) as unknown,
+      testUser: { type: "apiKey", in: "header", name: userHeader },
     });
   });
 
-  it("answers unknown routes without a bearer token with a 401 problem", async () => {
+  it("answers unknown routes without credentials with a 401 problem", async () => {
     const { app } = buildApp();
     const response = await app.request("/nope");
     expect(response.status).toBe(401);

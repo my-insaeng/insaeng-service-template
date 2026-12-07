@@ -3,6 +3,7 @@ import { createAuth } from "@insaeng/auth";
 import { TestIssuerSource } from "@insaeng/auth/testing";
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
+import { BearerAuthenticationMiddleware } from "../../../../src/app/http/bearer-authentication-middleware.js";
 import { HealthRoute } from "../../../../src/app/http/health/health-route.js";
 import { HonoHttpServer } from "../../../../src/app/http/http-server.js";
 import { NotesRoute } from "../../../../src/app/http/notes/notes-route.js";
@@ -58,7 +59,7 @@ function buildApp(...seed: Note[]) {
   };
   const { app } = new HonoHttpServer({
     logger: pino({ level: "silent" }),
-    verifyAccessToken: auth.verifyAccessToken,
+    authentication: new BearerAuthenticationMiddleware(auth.verifyAccessToken),
     publicRoutes: [new HealthRoute(() => true)],
     routes: [new NotesRoute(notes)],
   });
