@@ -39,13 +39,18 @@ const notesWiringLines = [
   "const clock = { now: () => new Date() };",
   "const ids = { next: () => randomUUID() };",
   "const notesRepo = new PostgresNotesRepo(db);",
-  "const { assertCan } = auth;",
   "const create = new CreateNoteUseCaseImpl(notesRepo, clock, ids, assertCan);",
   "const list = new ListNotesUseCaseImpl(notesRepo, assertCan);",
   "const get = new GetNoteUseCaseImpl(notesRepo, assertCan);",
   "const remove = new RemoveNoteUseCaseImpl(notesRepo, get, assertCan);",
   "routes: [new NotesRoute({ create, list, get, remove })],",
 ] as const;
+
+const authDomainWiring =
+  "const { verifyAccessToken, assertCan } = createAuthDomain({ authRepo });";
+
+const authDomainWiringWithoutNotes =
+  "const { verifyAccessToken } = createAuthDomain({ authRepo });";
 
 const notesSchemaInclude = "\\i notes.sql";
 
@@ -240,7 +245,11 @@ async function resetAuthz(): Promise<string[]> {
 
 async function unwireNotes(): Promise<string> {
   await rewrite("src/dependencies.ts", (content) =>
-    withoutLines(content, notesWiringLines),
+    replaceOnce(
+      withoutLines(content, notesWiringLines),
+      authDomainWiring,
+      authDomainWiringWithoutNotes,
+    ),
   );
   return "src/dependencies.ts: dropped the notes wiring";
 }

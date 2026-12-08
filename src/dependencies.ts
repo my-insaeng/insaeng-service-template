@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { createAuth } from "@insaeng/auth";
+import { createAuthData, createAuthDomain } from "@insaeng/auth";
 import pino from "pino";
 import type { Logger } from "pino";
 import type { AppConfig } from "./app/app-config.js";
@@ -30,19 +30,19 @@ export function createDependencies(config: AppConfig): Dependencies {
   const clock = { now: () => new Date() };
   const ids = { next: () => randomUUID() };
   const logger = pino({ level: config.logLevel });
-  const auth = createAuth({
+
+  // Data
+  const { authRepo } = createAuthData({
     jwksUrl: config.authJwksUrl,
     issuer: config.authIssuer,
     audience: config.authAudience,
     authzDir,
   });
-
-  // Data
   const db = new PostgresDbSource({ databaseUrl: config.databaseUrl, logger });
   const notesRepo = new PostgresNotesRepo(db);
 
   // Domain
-  const { assertCan } = auth;
+  const { verifyAccessToken, assertCan } = createAuthDomain({ authRepo });
   const create = new CreateNoteUseCaseImpl(notesRepo, clock, ids, assertCan);
   const list = new ListNotesUseCaseImpl(notesRepo, assertCan);
   const get = new GetNoteUseCaseImpl(notesRepo, assertCan);
@@ -51,7 +51,7 @@ export function createDependencies(config: AppConfig): Dependencies {
   // App
   const server: HttpServer = new HonoHttpServer({
     logger,
-    authentication: new BearerAuthenticationMiddleware(auth.verifyAccessToken),
+    authentication: new BearerAuthenticationMiddleware(verifyAccessToken),
     publicRoutes: [new HealthRoute(() => db.ping())],
     routes: [new NotesRoute({ create, list, get, remove })],
   });

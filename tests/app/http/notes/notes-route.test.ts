@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { createAuth } from "@insaeng/auth";
+import { createAuthData, createAuthDomain } from "@insaeng/auth";
 import { TestIssuerSource } from "@insaeng/auth/testing";
 import { pino } from "pino";
 import { describe, expect, it } from "vitest";
@@ -18,12 +18,13 @@ const problemContentType = "application/problem+json";
 const fixedNow = new Date("2026-06-01T12:00:00.000Z");
 const authzDir = fileURLToPath(new URL("../../../../authz", import.meta.url));
 const issuer = await TestIssuerSource.create();
-const auth = createAuth({
+const { authRepo } = createAuthData({
   keys: issuer.keys,
   issuer: issuer.issuer,
   audience: issuer.audience,
   authzDir,
 });
+const { verifyAccessToken, assertCan } = createAuthDomain({ authRepo });
 const rolesByUser: Record<string, string[]> = {
   alice: ["editor"],
   bob: ["editor"],
@@ -49,7 +50,6 @@ function buildApp(...seed: Note[]) {
       return `generated-${String(counter)}`;
     },
   };
-  const { assertCan } = auth;
   const get = new GetNoteUseCaseImpl(repo, assertCan);
   const notes = {
     create: new CreateNoteUseCaseImpl(repo, clock, ids, assertCan),
@@ -59,7 +59,7 @@ function buildApp(...seed: Note[]) {
   };
   const { app } = new HonoHttpServer({
     logger: pino({ level: "silent" }),
-    authentication: new BearerAuthenticationMiddleware(auth.verifyAccessToken),
+    authentication: new BearerAuthenticationMiddleware(verifyAccessToken),
     publicRoutes: [new HealthRoute(() => true)],
     routes: [new NotesRoute(notes)],
   });
