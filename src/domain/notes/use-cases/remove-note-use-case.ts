@@ -1,6 +1,10 @@
 import type { AssertCanUseCase, Principal } from "@insaeng/auth/domain";
-import type { Action } from "../../authz/authz-entity.js";
-import { noteResource, type NoteResource } from "../note-entity.js";
+import {
+  entityUid,
+  noteResource,
+  type Action,
+  type NoteResource,
+} from "../../authz/authz-entity.js";
 import type { NotesRepo } from "../notes-repo.js";
 import type { GetNoteUseCase } from "./get-note-use-case.js";
 
@@ -25,7 +29,10 @@ export class RemoveNoteUseCaseImpl implements RemoveNoteUseCase {
     await this.assertCan.execute({
       principal: caller,
       action: "notes:delete",
-      resource: noteResource(note.ownerId, note.id),
+      resource: noteResource(
+        { owner: entityUid("User", note.ownerId) },
+        note.id,
+      ),
     });
     await this.repo.delete(id);
   }

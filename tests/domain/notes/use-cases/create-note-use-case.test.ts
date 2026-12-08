@@ -4,11 +4,13 @@ import {
   type Principal,
 } from "@insaeng/auth/domain";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import type { Action } from "../../../../src/domain/authz/authz-entity.js";
+import type {
+  Action,
+  NoteResource,
+} from "../../../../src/domain/authz/authz-entity.js";
 import {
   Invalid,
   TITLE_MAX_LENGTH,
-  type NoteResource,
 } from "../../../../src/domain/notes/note-entity.js";
 import {
   CreateNoteUseCaseImpl,

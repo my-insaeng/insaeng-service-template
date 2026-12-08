@@ -39,7 +39,7 @@
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@hono/zod-openapi": "1.6.3",
-    "@insaeng/auth": "0.6.0",
+    "@insaeng/auth": "0.7.0",
     "hono": "4.13.23",
     "node-pg-migrate": "9.0.1",
     "openapi3-ts": "4.6.2",

@@ -1,11 +1,11 @@
 import type { AssertCanUseCase, Principal } from "@insaeng/auth/domain";
-import type { Action } from "../../authz/authz-entity.js";
 import {
-  NotFound,
+  entityUid,
   noteResource,
-  type Note,
+  type Action,
   type NoteResource,
-} from "../note-entity.js";
+} from "../../authz/authz-entity.js";
+import { NotFound, type Note } from "../note-entity.js";
 import type { NotesRepo } from "../notes-repo.js";
 
 export interface GetNoteInput {
@@ -31,7 +31,10 @@ export class GetNoteUseCaseImpl implements GetNoteUseCase {
     await this.assertCan.execute({
       principal: caller,
       action: "notes:read",
-      resource: noteResource(note.ownerId, note.id),
+      resource: noteResource(
+        { owner: entityUid("User", note.ownerId) },
+        note.id,
+      ),
     });
     return note;
   }

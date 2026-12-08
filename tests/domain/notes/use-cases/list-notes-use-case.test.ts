@@ -4,8 +4,10 @@ import {
   type Principal,
 } from "@insaeng/auth/domain";
 import { describe, expect, it, vi } from "vitest";
-import type { Action } from "../../../../src/domain/authz/authz-entity.js";
-import type { NoteResource } from "../../../../src/domain/notes/note-entity.js";
+import type {
+  Action,
+  NoteResource,
+} from "../../../../src/domain/authz/authz-entity.js";
 import { ListNotesUseCaseImpl } from "../../../../src/domain/notes/use-cases/list-notes-use-case.js";
 import { aNote, FakeNotesRepo } from "../../../support/notes/fake-repo.js";
 
