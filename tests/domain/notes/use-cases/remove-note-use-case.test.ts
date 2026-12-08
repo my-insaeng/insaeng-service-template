@@ -4,11 +4,13 @@ import {
   type Principal,
 } from "@insaeng/auth/domain";
 import { describe, expect, it, vi } from "vitest";
-import type { Action } from "../../../../src/domain/authz/authz-entity.js";
+import type {
+  Action,
+  NoteResource,
+} from "../../../../src/domain/authz/authz-entity.js";
 import {
   NotFound,
   type Note,
-  type NoteResource,
 } from "../../../../src/domain/notes/note-entity.js";
 import { GetNoteUseCaseImpl } from "../../../../src/domain/notes/use-cases/get-note-use-case.js";
 import { RemoveNoteUseCaseImpl } from "../../../../src/domain/notes/use-cases/remove-note-use-case.js";
