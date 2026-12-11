@@ -189,11 +189,11 @@ importers:
         specifier: 2.1.11
         version: 2.1.11(hono@4.13.23)
       '@hono/zod-openapi':
-        specifier: 1.6.3
-        version: 1.6.3(hono@4.13.23)(zod@4.6.7)
+        specifier: 1.6.4
+        version: 1.6.4(hono@4.13.23)(zod@4.6.7)
       '@insaeng/auth':
         specifier: 0.8.0
-        version: 0.8.0(@hono/zod-openapi@1.6.3(hono@4.13.23)(zod@4.6.7))(hono@4.13.23)
+        version: 0.8.0(@hono/zod-openapi@1.6.4(hono@4.13.23)(zod@4.6.7))(hono@4.13.23)
       hono:
         specifier: 4.13.23
         version: 4.13.23
@@ -218,7 +218,7 @@ importers:
         version: 0.6.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       '@insaeng/prettier-config':
         specifier: 0.1.0
-        version: 0.1.0(prettier@3.10.1)
+        version: 0.1.0(prettier@3.10.2)
       '@insaeng/tsconfig':
         specifier: 0.1.0
         version: 0.1.0
@@ -238,8 +238,8 @@ importers:
         specifier: 2.7.0
         version: 2.7.0
       prettier:
-        specifier: 3.10.1
-        version: 3.10.1
+        specifier: 3.10.2
+        version: 3.10.2
       testcontainers:
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)(supports-color@7.2.0)
@@ -496,8 +496,8 @@ packages:
     peerDependencies:
       hono: ^4 || ^5.0.0-0
 
-  '@hono/zod-openapi@1.6.3':
-    resolution: {integrity: sha512-VYR82Y60plu8g3pN60OUXMVKpmxh3R04Qs++3DY9vtwZ9/sA/BRY0PcRIR+Z37/3itWtM7pYwT9bKiH9JhqV6Q==}
+  '@hono/zod-openapi@1.6.4':
+    resolution: {integrity: sha512-lovYu5WjAAKLZA+wuTfEqQUpdLJK5TSlBQoQmNscoUd+Z0W1jf9cBBtS839oA/KXhLrUKQ/DN+70U5t20slzmw==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
       hono: '>=4.10.0'
@@ -1811,8 +1811,8 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -2427,7 +2427,7 @@ snapshots:
     dependencies:
       hono: 4.13.23
 
-  '@hono/zod-openapi@1.6.3(hono@4.13.23)(zod@4.6.7)':
+  '@hono/zod-openapi@1.6.4(hono@4.13.23)(zod@4.6.7)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.6.7)
       '@hono/zod-validator': 0.9.1(hono@4.13.23)(zod@4.6.7)
@@ -2456,12 +2456,12 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@insaeng/auth@0.8.0(@hono/zod-openapi@1.6.3(hono@4.13.23)(zod@4.6.7))(hono@4.13.23)':
+  '@insaeng/auth@0.8.0(@hono/zod-openapi@1.6.4(hono@4.13.23)(zod@4.6.7))(hono@4.13.23)':
     dependencies:
       '@cedar-policy/cedar-wasm': 4.15.0
       jose: 6.2.19
     optionalDependencies:
-      '@hono/zod-openapi': 1.6.3(hono@4.13.23)(zod@4.6.7)
+      '@hono/zod-openapi': 1.6.4(hono@4.13.23)(zod@4.6.7)
       hono: 4.13.23
 
   '@insaeng/eslint-config@0.6.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
@@ -2480,9 +2480,9 @@ snapshots:
       - eslint-plugin-import-x
       - supports-color
 
-  '@insaeng/prettier-config@0.1.0(prettier@3.10.1)':
+  '@insaeng/prettier-config@0.1.0(prettier@3.10.2)':
     dependencies:
-      prettier: 3.10.1
+      prettier: 3.10.2
 
   '@insaeng/tsconfig@0.1.0': {}
 
@@ -3634,7 +3634,7 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier@3.10.1: {}
+  prettier@3.10.2: {}
 
   process-nextick-args@2.0.1: {}
 
